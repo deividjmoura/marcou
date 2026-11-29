@@ -123,11 +123,16 @@ describe("cache-policy", () => {
       expect(sources.has(`${prefix}/:path*`)).toBe(true);
     }
 
+    const privateSources = new Set<string>();
+    for (const prefix of PRIVATE_ROUTE_PREFIXES) {
+      privateSources.add(prefix);
+      privateSources.add(`${prefix}/:path*`);
+    }
     for (const rule of rules) {
-      const cacheControl = rule.headers.find(
-        (h) => h.key.toLowerCase() === "cache-control",
-      )?.value;
+      if (!privateSources.has(rule.source)) continue;
+      const cacheControl = rule.headers.find((h) => h.key.toLowerCase() === "cache-control")?.value;
       expect(cacheControl).toBe(PRIVATE_NO_STORE_HEADER);
     }
+    expect(rules.find((rule) => rule.source === "/:path*")?.headers.some((h) => h.key === "Content-Security-Policy-Report-Only")).toBe(true);
   });
 });
