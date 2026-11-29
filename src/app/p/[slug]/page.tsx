@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { getProvider, listActiveServices } from "@/server/bookings";
+import { getPublicProvider, listActiveServices } from "@/server/bookings";
 import { BookingWidget } from "./booking-widget";
 import { isSupabaseConfigured } from "@/lib/env";
 import { SupabaseConfigWarning } from "@/components/supabase-config-warning";
@@ -35,7 +35,7 @@ export default async function ProviderPage({
     );
   }
 
-  const provider = await getProvider(slug);
+  const provider = await getPublicProvider(slug);
   if (!provider) notFound();
 
   const [services, discovery] = await Promise.all([
@@ -50,13 +50,13 @@ export default async function ProviderPage({
     <main className="page-shell page-provider">
       <header className="provider-header">
         <ProviderAvatar
-          src={provider.avatar_url}
-          name={provider.display_name}
+          src={provider.avatarUrl}
+          name={provider.displayName}
           className="provider-avatar-public"
         />
         <div className="provider-header-copy">
           <span className="eyebrow">AGENDAMENTO ONLINE</span>
-          <h1>{provider.display_name}</h1>
+          <h1>{provider.displayName}</h1>
           <p className="muted">
             {provider.description ||
               "Escolha o serviço e o horário. A confirmação chega depois da validação do sinal."}
