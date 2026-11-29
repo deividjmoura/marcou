@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { DateTime } from "luxon";
+import { validateProviderSlug } from "@/domain/identity/slug";
 
 export const isoDate = z
   .string()
@@ -79,13 +80,24 @@ export const providerInputSchema = z.object({
   slug: z
     .string()
     .trim()
-    .toLowerCase()
-    .min(3)
-    .max(48)
-    .regex(
-      /^[a-z0-9]+([a-z0-9-]*[a-z0-9])?$/,
-      "Use minúsculas, números e hífens.",
-    ),
+    .transform((value, ctx) => {
+      const result = validateProviderSlug(value);
+      if (!result.ok) {
+        const message =
+          result.reason === "reserved"
+            ? "Esse endereço público está reservado. Escolha outro."
+            : result.reason === "too_short"
+              ? "O endereço público precisa ter pelo menos 3 caracteres."
+              : result.reason === "too_long"
+                ? "O endereço público pode ter no máximo 48 caracteres."
+                : result.reason === "empty"
+                  ? "Informe um endereço público para o perfil."
+                  : "Use apenas letras minúsculas, números e hífens.";
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message });
+        return z.NEVER;
+      }
+      return result.slug;
+    }),
   displayName: z.string().trim().min(1, "Informe o nome do negócio.").max(80),
   description: z.string().trim().max(180, "A frase deve ter até 180 caracteres.").optional().default(""),
   timezone: z
