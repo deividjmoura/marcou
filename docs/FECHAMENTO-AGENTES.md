@@ -243,7 +243,22 @@ dos commits, não omitidas.
 - **Migrations 26 e 27** não foram aplicadas em nenhum Supabase real. Aplicar é
   ação do responsável (`docs/TESTE-REAL-PRODUCAO.md`, Fase 1).
 
-### 11.5 Próximo passo recomendado
+### 11.5 Artefatos de release (preparados, não publicados)
+
+- `scripts/migrations-report.mjs` + `npm run migrations:report`: inventário
+  local das migrations com versão (prefixo usado pelo Supabase CLI) e digest
+  SHA-256 curto, para comparar com
+  `supabase_migrations.schema_migrations`. Somente leitura, sem rede.
+- `docs/RUNBOOK-MIGRATIONS-STAGING.md`: aplicar as migrations 26 e 27 em
+  staging — pré-condições (inclusive evidência dos grants antes/depois),
+  aplicação, verificação, smoke S1–S9, rollback e modelo de evidência.
+- `docs/RELEASE-NOTES-2026-11-29.md`: rascunho da `v0.1.0` com destaques,
+  mudanças perceptíveis, checklist de publicação, pós-deploy e limitações.
+- **Nada foi publicado:** sem tag, sem GitHub Release, sem deploy e sem
+  aplicação em nenhum Supabase. A publicação depende de autorização explícita
+  do responsável e do merge das PRs #181/#182.
+
+### 11.6 Próximo passo recomendado
 
 1. Revisar e integrar a PR #181; em seguida esta PR (conflito apenas na
    numeração da seção 10/11 deste documento).

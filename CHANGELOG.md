@@ -17,6 +17,9 @@ Toda Pull Request com mudanças relevantes deve atualizar a seção `## [Unrelea
 - Harness de rate limiting no banco (G2): `scripts/rate-limit-check.mjs` (30 verificações) prova incremento atômico sob concorrência, rotação de janela, `Retry-After`, poda idempotente e privilégios restritos a `service_role`.
 - Testes de componente com DOM real (G10): `jsdom` + `src/components/theme-switcher.dom.test.tsx` (select acessível, troca de tema, cookie) e `src/app/reserva/[id]/whatsapp-action.dom.test.tsx` (link `wa.me` seguro e oculto para telefone inválido).
 - Índice da documentação em `docs/README.md` (G18), agrupado por área, com convenções de handoff e pendências do responsável.
+- `npm run migrations:report` (`scripts/migrations-report.mjs`): lista ordenada das migrations com prefixo de versão do Supabase e digest SHA-256 curto, para comparar com `supabase_migrations.schema_migrations` antes de aplicar. Somente leitura, sem rede.
+- `docs/RUNBOOK-MIGRATIONS-STAGING.md`: roteiro para aplicar as migrations 26 e 27 em staging, com pré-condições, verificação pós-aplicação, smoke S1–S9, rollback e modelo de evidência.
+- `docs/RELEASE-NOTES-2026-11-29.md`: rascunho das notas da `v0.1.0` (não publicado; nenhuma tag ou GitHub Release criada).
 
 ### Alterado
 
