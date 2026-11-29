@@ -98,6 +98,7 @@ export function isReservedProviderSlug(slug: string): boolean {
 /**
  * Valida e normaliza um slug de provider.
  * Comprimento: 3–48 (alinhado a `providerInputSchema`).
+ * Nomes reservados (mesmo curtos como `p` ou `me`) são rejeitados antes do mínimo.
  */
 export function validateProviderSlug(raw: string): SlugValidationResult {
   if (typeof raw !== "string" || raw.trim() === "") {
@@ -109,6 +110,12 @@ export function validateProviderSlug(raw: string): SlugValidationResult {
   if (slug.length === 0) {
     return { ok: false, reason: "empty" };
   }
+
+  // Reservados antes do comprimento: `p`, `me` etc. seriam too_short e mascarariam a causa.
+  if (isReservedProviderSlug(slug)) {
+    return { ok: false, reason: "reserved" };
+  }
+
   if (slug.length < 3) {
     return { ok: false, reason: "too_short" };
   }
@@ -117,9 +124,6 @@ export function validateProviderSlug(raw: string): SlugValidationResult {
   }
   if (!SLUG_PATTERN.test(slug)) {
     return { ok: false, reason: "invalid_format" };
-  }
-  if (isReservedProviderSlug(slug)) {
-    return { ok: false, reason: "reserved" };
   }
 
   return { ok: true, slug };
