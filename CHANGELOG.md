@@ -13,7 +13,7 @@ Toda Pull Request com mudanças relevantes deve atualizar a seção `## [Unrelea
 
 - Hardening inicial de abertura pública (G1/G3/G4/G6): cabeçalhos HTTP com CSP Report-Only, error boundaries/404/loading, canonical e cards OG/Twitter para perfis, robots/sitemap/manifest/favicon com bloqueio de indexação em Deploy Previews, CODEOWNERS, SECURITY.md, templates GitHub e Dependabot. Sem CSP enforce ou mudanças em serviços externos.
 
-### Documentação
+### Adicionado
 
 - Handoff técnico em `docs/FECHAMENTO-AGENTES.md` para a revisão de endurecimento de abertura pública: escopo aprovado G1/G3/G4/G6, correções de preview/noindex e instrumentação da apresentação, e pendências G2/G5/G7/D9/D12. Registro de planejamento; não afirma implementação ou testes concluídos.
 
