@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getProvider, listActiveServices } from "@/server/bookings";
 import { BookingWidget } from "./booking-widget";
@@ -6,8 +7,24 @@ import { SupabaseConfigWarning } from "@/components/supabase-config-warning";
 import { getPublicProviderDiscovery } from "@/server/discovery";
 import { ProviderAvatar } from "@/components/provider-avatar";
 import { DELIVERY_MODE_LABELS } from "@/domain/discovery/discovery";
+import { getPublicSiteUrl, isPublicIndexingAllowed } from "@/lib/site-url";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({params}:{params:Promise<{slug:string}>}):Promise<Metadata>{
+ const {slug}=await params;
+ if(!isPublicIndexingAllowed()||!isSupabaseConfigured())return {title:"Agendamento — Marcou",robots:{index:false,follow:false}};
+ try{
+  const provider=await getProvider(slug);
+  if(!provider)return {title:"Perfil não encontrado — Marcou",robots:{index:false,follow:false}};
+  const base=getPublicSiteUrl(),canonical=`${base}/p/${provider.slug}`;
+  const title=`${provider.display_name} · Agendar no Marcou`;
+  const description=provider.description?.trim()||`Agende horários com ${provider.display_name} pelo Marcou.`;
+  const image=provider.avatar_url||`${base}/branding/marcou-logo.png`;
+  return {title,description,alternates:{canonical},openGraph:{type:"profile",title,description,url:canonical,siteName:"Marcou",locale:"pt_BR",images:[{url:image,alt:provider.display_name}]},twitter:{card:"summary_large_image",title,description,images:[image]}};
+ }catch{return {title:"Agendamento — Marcou",robots:{index:false,follow:false}};}
+}
+
 
 export default async function ProviderPage({
   params,
