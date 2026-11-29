@@ -16,7 +16,7 @@ export async function generateMetadata({params}:{params:Promise<{slug:string}>})
  if(!isPublicIndexingAllowed()||!isSupabaseConfigured())return {title:"Agendamento — Marcou",robots:{index:false,follow:false}};
  try{
   const provider=await getProvider(slug);
-  if(!provider)return {title:"Perfil não encontrado — Marcou",robots:{index:false,follow:false}};
+  if(!provider || !provider.is_published)return {title:"Perfil não encontrado — Marcou",robots:{index:false,follow:false}};
   const base=getPublicSiteUrl(),canonical=`${base}/p/${provider.slug}`;
   const title=`${provider.display_name} · Agendar no Marcou`;
   const description=provider.description?.trim()||`Agende horários com ${provider.display_name} pelo Marcou.`;
