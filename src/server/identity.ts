@@ -7,6 +7,7 @@ export type ServerSupabaseClient = Awaited<ReturnType<typeof createClient>>;
 
 export type AuthStepName =
   | "validate_input"
+  | "rate_limit"
   | "supabase_client"
   | "auth_sign_in"
   | "auth_exchange_code"
@@ -28,11 +29,13 @@ export type AuthFlowOutcome =
   | "validation_failed"
   | "auth_failed"
   | "profile_failed"
+  | "rate_limited"
   | "unconfigured"
   | "loaded";
 
 const ALLOWED_STEPS = new Set<AuthStepName>([
   "validate_input",
+  "rate_limit",
   "supabase_client",
   "auth_sign_in",
   "auth_exchange_code",
@@ -56,6 +59,7 @@ const ALLOWED_OUTCOMES = new Set<AuthFlowOutcome>([
   "validation_failed",
   "auth_failed",
   "profile_failed",
+  "rate_limited",
   "unconfigured",
   "loaded",
 ]);

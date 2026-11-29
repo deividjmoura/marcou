@@ -12,10 +12,29 @@ Toda Pull Request com mudanças relevantes deve atualizar a seção `## [Unrelea
 ### Adicionado
 
 - Hardening inicial de abertura pública (G1/G3/G4/G6): cabeçalhos HTTP com CSP Report-Only, error boundaries/404/loading, canonical e cards OG/Twitter para perfis, robots/sitemap/manifest/favicon com bloqueio de indexação em Deploy Previews, CODEOWNERS, SECURITY.md, templates GitHub e Dependabot. Sem CSP enforce ou mudanças em serviços externos.
-
-### Adicionado
-
 - Handoff técnico em `docs/FECHAMENTO-AGENTES.md` para a revisão de endurecimento de abertura pública: escopo aprovado G1/G3/G4/G6, correções de preview/noindex e instrumentação da apresentação, e pendências G2/G5/G7/D9/D12. Registro de planejamento; não afirma implementação ou testes concluídos.
+- Rate limiting server-side para abuso/força bruta (G2/D9): migration `20261129000000_rate_limit_buckets.sql` com `rate_limit_buckets` (RLS sem política, só `service_role`), RPC atômica `consume_rate_limit()` e `prune_rate_limit_buckets()`; `src/lib/rate-limit.ts` (políticas e extração de IP confiável) e `src/server/rate-limit.ts` (HMAC do sujeito, fail-open logado) aplicados a login, cadastro, reenvio de confirmação, recuperação de senha e criação de reserva. Nenhum IP/e-mail é persistido em claro; o cron interno (`GET /api/cron`) remove janelas antigas.
+- Log estruturado e redigido (G11) em `src/server/log.ts` (uma linha JSON por evento, chaves sensíveis redigidas, erros apenas como `errorName`/`digest`) com eventos `rate_limit_blocked`, `rate_limit_unavailable`, `cron_reminders_failed`, `cron_job_failed` e `rate_limit_prune_failed`; `docs/OBSERVABILIDADE.md` com sinais, alertas recomendados, runbook e o que depende do responsável.
+- Auditoria automatizada de RLS e isolamento entre tenants (G12): `scripts/rls-isolation-check.mjs` (81 verificações no PostgreSQL embutido, ligado a `npm run test:db`) cobre catálogo (RLS, `security_invoker`, policies, `EXECUTE` por papel, Storage) e fluxos cruzados entre dois tenants, prestador oculto, clientes e usuário alheio; `docs/SEGURANCA-ISOLAMENTO.md` registra contratos, achados e riscos residuais.
+- Harness de rate limiting no banco (G2): `scripts/rate-limit-check.mjs` (30 verificações) prova incremento atômico sob concorrência, rotação de janela, `Retry-After`, poda idempotente e privilégios restritos a `service_role`.
+- Testes de componente com DOM real (G10): `jsdom` + `src/components/theme-switcher.dom.test.tsx` (select acessível, troca de tema, cookie) e `src/app/reserva/[id]/whatsapp-action.dom.test.tsx` (link `wa.me` seguro e oculto para telefone inválido).
+- Índice da documentação em `docs/README.md` (G18), agrupado por área, com convenções de handoff e pendências do responsável.
+- `npm run migrations:report` (`scripts/migrations-report.mjs`): lista ordenada das migrations com prefixo de versão do Supabase e digest SHA-256 curto, para comparar com `supabase_migrations.schema_migrations` antes de aplicar. Somente leitura, sem rede.
+- `docs/RUNBOOK-MIGRATIONS-STAGING.md`: roteiro para aplicar as migrations 26 e 27 em staging, com pré-condições, verificação pós-aplicação, smoke S1–S9, rollback e modelo de evidência.
+- `docs/RELEASE-NOTES-2026-11-29.md`: notas da `v0.1.0`, publicada após o merge das PRs #181/#182 (tag e GitHub Release criados com autorização do responsável; nenhum deploy ou migration executados).
+- `docs/HANDOFF-PROXIMO-AGENTE.md`: fila de pendências (staging, alertas, E2E, Lighthouse, borda, Storage, GitHub), o que cada uma exige de acesso/autorização, critérios de aceite e as armadilhas encontradas nesta rodada.
+
+### Alterado
+
+- Build e CI (G5/D13): `package-lock.json` passa a ser versionado; a CI instala com `npm ci --no-audit --no-fund` e `cache: npm`, mantendo `legacy-peer-deps=true` centralizado em `.npmrc`. `README.md` e `docs/PLATFORM.md` atualizados.
+- Cobertura de testes (G9): `@vitest/coverage-v8` com `npm run test:coverage`, relatórios `text-summary`/`json-summary` e pisos em `vitest.config.ts` (linhas 58, statements 55, funções 52, branches 45) executados na CI.
+- `GET /api/cron` agora também executa a poda de janelas de rate limiting e responde `jobs.rateLimitBuckets`, sem derrubar o job principal quando a poda falha.
+- `docs/TESTE-REAL-PRODUCAO.md` passa a listar 27 migrations (incluindo as duas novas) na ordem de aplicação.
+- `npm run audit` passa a exigir uma allowlist explícita e verificada para clientes `service_role` (cron e rate limiting), mantendo o gate de PKCE para todo o restante do código.
+
+### Segurança
+
+- Migration `20261129000100_harden_legal_rpc_grants.sql` (G12): revoga `EXECUTE` de `PUBLIC`/`anon` em `record_legal_acceptances()`, `has_current_legal_acceptances()` e `get_pending_legal_documents()`, mantendo `authenticated` e `service_role`.
 
 ### Adicionado
 

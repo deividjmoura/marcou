@@ -5,6 +5,8 @@ import { z } from "zod";
 import { isoDate, multiBookingInputSchema } from "@/lib/validation";
 import { safeNextPath } from "@/lib/identity";
 import { isSupabaseConfigured } from "@/lib/env";
+import { RATE_LIMIT_POLICIES, retryAfterMessage } from "@/lib/rate-limit";
+import { enforceRateLimit } from "@/server/rate-limit";
 import {
   BookingOperationError,
   createBooking,
@@ -148,6 +150,14 @@ export async function bookSlotAction(
         parsed.error.issues[0]?.message ??
         INVALID_SELECTION_MESSAGE,
     };
+  }
+
+  // G2/D9: evita criação automatizada de reservas em massa por um mesmo ator.
+  const limit = await enforceRateLimit(RATE_LIMIT_POLICIES.bookingCreate, {
+    identifier: user.id,
+  });
+  if (!limit.allowed) {
+    return { error: retryAfterMessage(limit.retryAfterSeconds) };
   }
 
   let booking: Awaited<ReturnType<typeof createBooking>>;

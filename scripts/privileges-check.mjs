@@ -161,6 +161,8 @@ const MATRIX = {
   booking_calendar_events: { anon: [], authenticated: [], service_role: ["ALL"] },
   // Fila idempotente de entrega por e-mail (#26): só servidor (desligada por padrão).
   email_delivery_queue: { anon: [], authenticated: [], service_role: ["ALL"] },
+  // Contadores de rate limiting (G2/D9): só servidor; nenhum dado pessoal em claro.
+  rate_limit_buckets: { anon: [], authenticated: [], service_role: ["ALL"] },
 };
 
 const OBJECTS = Object.keys(MATRIX);

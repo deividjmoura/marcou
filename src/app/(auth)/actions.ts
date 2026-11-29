@@ -18,6 +18,11 @@ import {
   measureAuthFlow,
   measureAuthStep,
 } from "@/server/identity";
+import { enforceRateLimit } from "@/server/rate-limit";
+import {
+  RATE_LIMIT_POLICIES,
+  retryAfterMessage,
+} from "@/lib/rate-limit";
 
 export interface AuthState {
   error?: string;
@@ -98,6 +103,17 @@ export async function loginAction(
       return { error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
     }
 
+    // G2/D9: barreira contra força bruta antes de qualquer chamada ao Auth.
+    const limit = await measureAuthStep("rate_limit", () =>
+      enforceRateLimit(RATE_LIMIT_POLICIES.passwordLogin, {
+        identifier: parsed.data.email,
+      }),
+    );
+    if (!limit.allowed) {
+      setOutcome("rate_limited");
+      return { error: retryAfterMessage(limit.retryAfterSeconds) };
+    }
+
     const supabase = await measureAuthStep("supabase_client", () =>
       createClient(),
     );
@@ -147,6 +163,13 @@ export async function signupAction(
 
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
+  }
+
+  const limit = await enforceRateLimit(RATE_LIMIT_POLICIES.signup, {
+    identifier: parsed.data.email,
+  });
+  if (!limit.allowed) {
+    return { error: retryAfterMessage(limit.retryAfterSeconds) };
   }
 
   const origin = getAppOrigin();
@@ -200,6 +223,13 @@ export async function resendSignupConfirmationAction(
   const email = z.string().trim().email("Informe um e-mail válido.").safeParse(formData.get("email"));
   if (!email.success) {
     return { error: email.error.issues[0]?.message ?? "Informe um e-mail válido." };
+  }
+
+  const limit = await enforceRateLimit(RATE_LIMIT_POLICIES.confirmationResend, {
+    identifier: email.data,
+  });
+  if (!limit.allowed) {
+    return { error: retryAfterMessage(limit.retryAfterSeconds) };
   }
 
   try {
@@ -291,6 +321,13 @@ export async function requestPasswordResetAction(
 
   const email = z.string().trim().email("Informe um e-mail válido.").safeParse(formData.get("email"));
   if (!email.success) return { error: email.error.issues[0]?.message ?? "E-mail inválido." };
+
+  const limit = await enforceRateLimit(RATE_LIMIT_POLICIES.passwordRecovery, {
+    identifier: email.data,
+  });
+  if (!limit.allowed) {
+    return { error: retryAfterMessage(limit.retryAfterSeconds) };
+  }
 
   try {
     const origin = getAppOrigin();

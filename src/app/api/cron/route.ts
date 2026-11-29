@@ -1,6 +1,7 @@
 import "server-only";
 import { createClient } from "@supabase/supabase-js";
 import { isCronAuthorized } from "@/server/cron-auth";
+import { errorSummary, logEvent } from "@/server/log";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -43,24 +44,34 @@ export async function GET(request: Request) {
     });
 
     if (reminders.error) {
-      console.error("[cron] create_booking_reminders failed", {
-        code: reminders.error.code,
-      });
+      // G11: evento estruturado; só o código, nunca a mensagem do banco.
+      logEvent("error", "cron_reminders_failed", { code: reminders.error.code });
       return response({ error: "cron_job_failed" }, 500);
     }
+
+    // G2/D9: o mesmo job interno remove janelas antigas do rate limiting.
+    // Falha aqui não derruba o job principal (lembretes já foram criados).
+    const pruned = await supabase.rpc("prune_rate_limit_buckets", {
+      p_retention_seconds: 86400,
+    });
+    const pruneJob = pruned.error
+      ? (() => {
+          logEvent("warn", "rate_limit_prune_failed", { code: pruned.error?.code });
+          return { status: "failed" as const, deleted: null };
+        })()
+      : { status: "succeeded" as const, deleted: Number(pruned.data ?? 0) };
 
     return response({
       ok: true,
       ranAt: new Date().toISOString(),
       jobs: {
         reminders: { status: "succeeded", created: reminders.data ?? 0 },
+        rateLimitBuckets: pruneJob,
       },
     });
   } catch (error) {
-    // Log only a safe error name; don't expose messages, query details or secrets.
-    console.error("[cron] reminder scheduler threw", {
-      name: error instanceof Error ? error.name : "UnknownError",
-    });
+    // G11: resumo do erro sem mensagem, sem query e sem segredo.
+    logEvent("error", "cron_job_failed", errorSummary(error));
     return response({ error: "cron_job_failed" }, 500);
   }
 }

@@ -33,6 +33,11 @@ vi.mock("next/navigation", () => ({
   redirect: mocks.redirect,
 }));
 
+const rateLimitMock = vi.hoisted(() => ({ enforceRateLimit: vi.fn() }));
+vi.mock("@/server/rate-limit", () => ({
+  enforceRateLimit: rateLimitMock.enforceRateLimit,
+}));
+
 import {
   googleLoginAction,
   loginAction,
@@ -57,6 +62,11 @@ describe("email and OAuth identity actions", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    rateLimitMock.enforceRateLimit.mockResolvedValue({
+      allowed: true,
+      retryAfterSeconds: 0,
+      skipped: true,
+    });
     vi.stubEnv("NEXT_PUBLIC_SITE_URL", "");
     mocks.redirect.mockImplementation((destination: string) => {
       throw new Error(`NEXT_REDIRECT:${destination}`);
@@ -303,12 +313,13 @@ describe("email and OAuth identity actions", () => {
 
     expect(returningTimings.map((t) => t.step)).toEqual([
       "validate_input",
+      "rate_limit",
       "supabase_client",
       "auth_sign_in",
       "ensure_profile",
     ]);
-    expect(returningTimings[3]?.profileWritten).toBe(false);
-    expect(firstLoginTimings[3]?.profileWritten).toBe(true);
+    expect(returningTimings[4]?.profileWritten).toBe(false);
+    expect(firstLoginTimings[4]?.profileWritten).toBe(true);
 
     expect(returningFlows[0]?.flow).toBe("password_login");
     expect(returningFlows[0]?.outcome).toBe("redirect_next");
@@ -319,8 +330,10 @@ describe("email and OAuth identity actions", () => {
       returningFlows[0]?.totalMs ?? 0,
     );
 
-    const returningProfileMs = returningTimings[3]?.durationMs ?? 0;
-    const firstLoginProfileMs = firstLoginTimings[3]?.durationMs ?? 0;
+    const returninProfileStep = returningTimings.find((t) => t.step === "ensure_profile");
+    const firstLoginProfileStep = firstLoginTimings.find((t) => t.step === "ensure_profile");
+    const returningProfileMs = returninProfileStep?.durationMs ?? 0;
+    const firstLoginProfileMs = firstLoginProfileStep?.durationMs ?? 0;
     expect(returningProfileMs).toBeGreaterThanOrEqual(12);
     expect(firstLoginProfileMs).toBeGreaterThan(returningProfileMs);
 
@@ -561,6 +574,73 @@ describe("email and OAuth identity actions", () => {
         redirectTo:
           "http://localhost:3000/auth/confirm?next=%2Fredefinir-senha",
       },
+    );
+  });
+});
+
+describe("rate limiting nas ações de autenticação", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    rateLimitMock.enforceRateLimit.mockReset();
+  });
+
+  it("bloqueia login sem chamar o Auth quando o limite é excedido", async () => {
+    rateLimitMock.enforceRateLimit.mockResolvedValue({
+      allowed: false,
+      retryAfterSeconds: 120,
+      skipped: false,
+    });
+
+    const state = await loginAction(
+      {},
+      form({ email: "ana@example.com", password: "segredo123", next: "/painel" }),
+    );
+
+    expect(state.error).toMatch(/2 min/);
+    expect(mocks.signInWithPassword).not.toHaveBeenCalled();
+    expect(rateLimitMock.enforceRateLimit).toHaveBeenCalledWith(
+      expect.objectContaining({ bucket: "auth.login" }),
+      { identifier: "ana@example.com" },
+    );
+  });
+
+  it("bloqueia cadastro sem chamar o Auth quando o limite é excedido", async () => {
+    rateLimitMock.enforceRateLimit.mockResolvedValue({
+      allowed: false,
+      retryAfterSeconds: 1800,
+      skipped: false,
+    });
+
+    const state = await signupAction(
+      {},
+      form({ name: "Ana", email: "ana@example.com", password: "segredo123" }),
+    );
+
+    expect(state.error).toMatch(/Muitas tentativas/);
+    expect(mocks.signUp).not.toHaveBeenCalled();
+    expect(rateLimitMock.enforceRateLimit).toHaveBeenCalledWith(
+      expect.objectContaining({ bucket: "auth.signup" }),
+      { identifier: "ana@example.com" },
+    );
+  });
+
+  it("bloqueia recuperação de senha antes de acionar o provedor de e-mail", async () => {
+    rateLimitMock.enforceRateLimit.mockResolvedValue({
+      allowed: false,
+      retryAfterSeconds: 300,
+      skipped: false,
+    });
+
+    const state = await requestPasswordResetAction(
+      {},
+      form({ email: "ana@example.com" }),
+    );
+
+    expect(state.error).toMatch(/5 min/);
+    expect(mocks.resetPasswordForEmail).not.toHaveBeenCalled();
+    expect(rateLimitMock.enforceRateLimit).toHaveBeenCalledWith(
+      expect.objectContaining({ bucket: "auth.recovery" }),
+      { identifier: "ana@example.com" },
     );
   });
 });

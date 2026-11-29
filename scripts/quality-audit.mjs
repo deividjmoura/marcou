@@ -37,13 +37,21 @@ const IGNORED_PREFIXES = [
 ];
 const IGNORED_SUFFIXES = [".md", ".example", ".lock", ".sql"];
 
-const CRON_SERVICE_ROLE_EXCEPTION = "src/app/api/cron/route.ts";
-function isValidCronServiceRoleException(file, source) {
-  return file === CRON_SERVICE_ROLE_EXCEPTION &&
-    source.includes('import "server-only";') &&
+// Clientes de service_role legítimos (operacionais, sem fluxo de login): cada
+// arquivo precisa estar listado aqui, ser server-only, ler as duas variáveis e
+// conter a guarda exata que trata a ausência delas. Qualquer outro arquivo que
+// importe @supabase/supabase-js continua falhando o gate de PKCE abaixo.
+const SERVICE_ROLE_EXCEPTIONS = {
+  "src/app/api/cron/route.ts": ["if (!supabaseUrl || !serviceRoleKey)"],
+  "src/server/rate-limit.ts": ["if (!url || !key) return null;"],
+};
+function isValidServiceRoleException(file, source) {
+  const required = SERVICE_ROLE_EXCEPTIONS[file];
+  if (!required) return false;
+  return source.includes('import "server-only";') &&
     source.includes("NEXT_PUBLIC_SUPABASE_URL") &&
     source.includes("SUPABASE_SERVICE_ROLE_KEY") &&
-    source.includes("if (!supabaseUrl || !serviceRoleKey)");
+    required.every((snippet) => source.includes(snippet));
 }
 
 const SECRET_PATTERNS = [
@@ -134,7 +142,7 @@ console.log("\n[guarda de entrada]");
       /createClient\(/.test(content);
     if (!usesSupabase) continue;
 
-    if (isValidCronServiceRoleException(file, content)) {
+    if (isValidServiceRoleException(file, content)) {
       console.log("  ok   " + file + " (server-only service-role exception)");
       continue;
     }
@@ -166,7 +174,7 @@ console.log("\n[oauth]");
       continue;
     }
     if (/from\s+"@supabase\/supabase-js"/.test(content)) {
-      if (isValidCronServiceRoleException(file, content)) continue;
+      if (isValidServiceRoleException(file, content)) continue;
       offenders.push(file);
     }
   }

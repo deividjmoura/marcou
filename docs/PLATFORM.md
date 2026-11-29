@@ -61,12 +61,15 @@ autorização explícita do responsável.
 - **Job único `quality`:** Node 22, `fetch-depth: 0`, `timeout-minutes: 20`,
   sem `continue-on-error`.
 - **Ordem dos gates:** `check:changelog` → `lint` → `typecheck` → `audit` →
-  `test` → `test:db` → `build`.
+  `test:coverage` (G9) → `test:db` (inclui `rls-isolation-check` e
+  `rate-limit-check`) → `build`.
 - **Concurrency:** cancela runs redundantes em PRs/branches da mesma ref; não
   cancela runs em andamento na `main`.
-- **Lockfile:** o repositório **não** versiona `package-lock.json` (`.gitignore`),
-  portanto o CI **não** usa `cache: npm` no `setup-node` e instala com
-  `npm install --no-audit --no-fund --legacy-peer-deps`.
+- **Lockfile (G5/D13):** `package-lock.json` é **versionado** desde 2026-11-29.
+  O CI instala com `npm ci --no-audit --no-fund`, usa `cache: npm` no
+  `setup-node` e mantém a política central em `.npmrc`
+  (`legacy-peer-deps=true`). Editar `package.json` sem atualizar o lockfile
+  faz o `npm ci` falhar — o lockfile deve ser regenerado e revisado na PR.
 
 ### O que **não** está provisionado no repositório
 
@@ -112,8 +115,13 @@ autorização explícita do responsável.
 
 - `npm run audit` (`scripts/quality-audit.mjs`) varre arquivos rastreados para
   padrões de segredos/JWTs, exige guarda de configuração (`isSupabaseConfigured`)
-  em páginas/rotas/ações e garante uso de `@supabase/ssr` (PKCE), com exceção
-  restrita e verificada apenas para `src/app/api/cron/route.ts`.
+  em páginas/rotas/ações e garante uso de `@supabase/ssr` (PKCE). As exceções de
+  cliente `service_role` são uma allowlist explícita (`SERVICE_ROLE_EXCEPTIONS`)
+  com apenas `src/app/api/cron/route.ts` e `src/server/rate-limit.ts`; cada
+  entrada só é aceita com `import "server-only"`, leitura de
+  `NEXT_PUBLIC_SUPABASE_URL`/`SUPABASE_SERVICE_ROLE_KEY` e a guarda exata que
+  trata a ausência delas. Qualquer outro arquivo que importe
+  `@supabase/supabase-js` falha o gate.
 - `.gitignore` ignora `.env` e `.env.*` (mantendo `.env.example`).
 - Caso qualquer credencial seja exposta em logs, chat ou histórico Git: **não**
   republicar o valor; rotacionar imediatamente no provedor e atualizar os secrets.
@@ -230,7 +238,10 @@ Itens fora do escopo de automação por agente (Issues #30 e #20):
 - [ ] Confirmar backups automáticos no Supabase e documentar procedimento testado de restore.
 - [ ] Provisionar Environment `booking-expiration-staging` e validar `booking-expiration.yml` antes de ligar `BOOKING_EXPIRATION_ENABLED=true`.
 - [ ] Escolher e provisionar scheduler externo para `GET /api/cron` (`CRON_SECRET`, `SUPABASE_SERVICE_ROLE_KEY`) e, se desejado, para `POST /api/calendar/worker`.
-- [ ] Definir rate limiting, health check externo e alertas de erro 5xx/uptime.
+- [ ] Provisionar health check externo e alertas de erro 5xx/uptime (G11/D9).
+      O rate limiting **de código** já existe (G2): `consume_rate_limit` no
+      PostgreSQL, aplicado a login/cadastro/recuperação/reserva. Falta a camada
+      de borda/CDN e o alerta externo, que dependem de decisão do responsável.
 - [ ] Aprovar a estratégia de backend para testes E2E no CI (Supabase local em container × projeto de *staging* dedicado — ver `docs/ADR-E2E.md`, Issue `#31`).
 
 ---
@@ -238,12 +249,12 @@ Itens fora do escopo de automação por agente (Issues #30 e #20):
 ## 7. Validação local
 
 ```bash
-npm install --no-audit --no-fund --legacy-peer-deps
+npm ci --no-audit --no-fund
 npm run check:changelog
 npm run lint
 npm run typecheck
 npm run audit
-npm test
+npm run test:coverage
 npm run test:db
 npm run build
 ```

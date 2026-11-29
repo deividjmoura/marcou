@@ -156,6 +156,7 @@ Todos: leiam `.agent-coordination/state.json` (branch `coordination/agents`) e e
 - Relatório final no `state.json`: SHAs verificados, PRs mergeadas/fechadas, issues, branches removidas/preservadas, pendências do responsável (seção 7) e a **pergunta sobre GitHub Release** (ver `AGENTS.md`; sem autorização explícita, nada de tag nem Release).
 
 
+
 ## 10. Handoff — endurecimento de abertura pública (revisão do pacote Agent 1, 2026-11-29)
 
 ### Estado desta revisão
@@ -226,3 +227,126 @@ Escopo implementado nesta branch, derivado da revisão de `agon-agent_1-63ac6801
 - **Validação operacional:** revisar CSP Report-Only no Deploy Preview, confirmar cabeçalhos na Netlify e fazer revisão visual 390×844/1440×900. Nenhum serviço externo foi alterado.
 
 **Estado:** implementação submetida em PR separada; integrar somente após CI verde no SHA exato e revisão do diff. Esta PR não atesta prontidão para produção.
+
+## 11. Rodada 8 — pendências de fechamento após o hardening G1/G3/G4/G6
+
+> **Contexto:** a PR #181 (seção 10) foi integrada à `main` em 29/11/2026 e a
+> rodada seguinte trabalhou apenas nas pendências que ela registrou, em branch
+> própria (`arena/2f584191-marcou`), sem alterar o conteúdo da #181.
+>
+> **Nota de integração:** a seção 10 descreve o estado da revisão do pacote
+> *antes* desta rodada. Os itens que ela listava como pendentes — G2/D9, G5/D13,
+> G9, G10, G11, G12, G13, G18 — foram tratados aqui e estão com estado e
+> evidência na tabela 11.1; G7/D1 e G8 continuam bloqueados pelos motivos da
+> seção 11.4.
+>
+> Base desta rodada: `dd6a810` (`main` de 29/11, antes da #181); integração feita
+> sobre `ff415e4` (squash da #181) e publicada na tag `v0.1.0`.
+
+### 11.1 Itens atendidos
+
+| Item | Status | Evidência |
+| --- | --- | --- |
+| G12 — RLS/isolamento | **Concluído** | `scripts/rls-isolation-check.mjs` (81 verificações, ligado a `npm run test:db`); `docs/SEGURANCA-ISOLAMENTO.md`; migration `20261129000100_harden_legal_rpc_grants.sql` |
+| G2/D9 — proteção contra abuso | **Concluído**(código) / **Bloqueado**(borda e alertas) | Migration `20261129000000_rate_limit_buckets.sql` + `scripts/rate-limit-check.mjs` (30 verificações); `src/lib/rate-limit.ts` e `src/server/rate-limit.ts` aplicados a login, cadastro, reenvio, recuperação e criação de reserva; documentos em `docs/OBSERVABILIDADE.md` §3 |
+| G11 — observabilidade | **Parcial** | `src/server/log.ts` (JSON, redação, `errorName`/`digest`), eventos no cron e no rate limiting, retenção de contadores; uptime/APM/alertas externos dependem do responsável |
+| G5/D13 — infraestrutura de build | **Concluído** | `package-lock.json` versionado, CI com `npm ci` + `cache: npm`; `npm ci` validado localmente (459 pacotes, exit 0) |
+| G9 — cobertura | **Concluído** | `@vitest/coverage-v8`, `npm run test:coverage`, pisos em `vitest.config.ts` (linhas 58 / statements 55 / funções 52 / branches 45) |
+| G10 — testes DOM | **Concluído** | `jsdom` + `src/components/theme-switcher.dom.test.tsx` e `src/app/reserva/[id]/whatsapp-action.dom.test.tsx` |
+| G13 — WhatsApp/telefone | **Concluído** (já estava na `main` via #153/#155) | `src/lib/whatsapp.ts` + testes; isolamento de `booking_counterparty_phone` coberto no harness G12 e em teste DOM |
+| G18 — documentação | **Parcial** | `docs/README.md` com índice por área, convenções de handoff e pendências; reorganização física dos arquivos não foi feita (evita link quebrado) |
+| G7/D1 — E2E/Playwright | **Bloqueado** | Depende de `OWNER_DECISION` (backend local vs staging) e de navegador/containers indisponíveis no ambiente desta rodada — ver 11.4 |
+| G8 — Lighthouse/acessibilidade real | **Bloqueado** | Requer Chrome headless e app servido; o ambiente não tem navegador e o download de browsers não está liberado — ver 11.4 |
+
+### 11.2 Comandos executados nesta rodada (nesta ordem)
+
+```bash
+npm ci --no-audit --no-fund
+npm run check:changelog
+npm run lint
+npm run typecheck
+npm run audit
+npm run test:coverage
+npm run test:db
+npm run build
+```
+
+Resultado local (head `5f401b4`, 29/11/2026): todos verdes — lint 0 erros/8
+avisos, typecheck 0 erros, audit 0 falhas, `test:coverage` **57 arquivos/513
+testes** com cobertura 60,08/57,43/54,94/46,72 (já com a #181 integrada), `test:db`
+com 9 harnesses e `build` sucedido.
+
+CI do GitHub Actions (run `46270694048`): **`quality` passou** (todos os passos,
+incluindo `Database integration tests` e `Production build`), Netlify
+`Header rules`, `Redirect rules` e `deploy-preview` passaram. A **primeira**
+execução da CI (`46270457349`) falhou no passo `Quality audit` porque o gate de
+PKCE não conhecia o novo cliente `service_role` do rate limiting — falha real,
+registrada aqui e corrigida no commit `fix(tooling)` (allowlist explícita e
+verificada), sem afrouxar nenhum check.
+
+Falhas encontradas durante a rodada (e corrigidas) estão registradas no histórico
+dos commits, não omitidas.
+
+### 11.3 Decisões tomadas (e por quê)
+
+1. **Rate limiting no PostgreSQL, não em memória.** Serverless não compartilha
+   memória entre instâncias; Redis/Upstash exigiria provisionar serviço externo
+   (proibido sem autorização). O banco já é dependência de runtime.
+2. **Fail-open documentado.** Se o contador estiver indisponível, login/reserva
+   continuam funcionando e o evento `rate_limit_unavailable` é logado. Um
+   contador fora do ar não pode derrubar o produto; a lacuna é monitorada
+   (`docs/OBSERVABILIDADE.md` §3, A6).
+3. **Sem PII no banco nem nos logs.** O sujeito é um HMAC-SHA256 hex; e-mail, IP
+   e telefone nunca são persistidos nem logados.
+4. **Auditoria negativa é falha de CI.** O harness G12 falha quando aparece
+   tabela sem RLS, policy de escrita para `anon`, view sem `security_invoker`,
+   `USING (true)` fora da allowlist ou função nova executável por `anon`.
+5. **G9 com pisos reais, não aspiracionais.** Os limites ficam logo abaixo do
+   medido (linhas 59,45%) para bloquear regressão sem flakiness; subir é meta.
+
+### 11.4 Bloqueios e dependências externas
+
+- **G7/D1:** `docs/ADR-E2E.md` continua aguardando a escolha do backend
+  (Opção A: Supabase local em container no CI; Opção B: projeto de staging). O
+  ambiente desta rodada não tem Docker nem Chrome, e o download de browsers não
+  é liberado. Nenhum arquivo de Playwright foi adicionado sem poder executá-lo.
+- **G8:** sem Chrome headless não há medição real de Lighthouse; axe/leitor de
+  tela também não são executáveis aqui. O roteiro de execução está em
+  `docs/QUALITY-AUDIT.md` e no checklist do responsável.
+- **G2 (camada de borda):** limite por IP na CDN/Edge (Netlify, Cloudflare) não
+  foi configurado — exige acesso e decisão do responsável. O limite de aplicação
+  cobre abuso de negócio (força bruta, cadastro em massa, criação de reservas).
+- **G11:** uptime, APM e alertas externos exigem conta/serviço e secrets.
+- **Migrations 26 e 27** não foram aplicadas em nenhum Supabase real. Aplicar é
+  ação do responsável (`docs/TESTE-REAL-PRODUCAO.md`, Fase 1).
+
+### 11.5 Artefatos de release (preparados, não publicados)
+
+- `scripts/migrations-report.mjs` + `npm run migrations:report`: inventário
+  local das migrations com versão (prefixo usado pelo Supabase CLI) e digest
+  SHA-256 curto, para comparar com
+  `supabase_migrations.schema_migrations`. Somente leitura, sem rede.
+- `docs/RUNBOOK-MIGRATIONS-STAGING.md`: aplicar as migrations 26 e 27 em
+  staging — pré-condições (inclusive evidência dos grants antes/depois),
+  aplicação, verificação, smoke S1–S9, rollback e modelo de evidência.
+- `docs/RELEASE-NOTES-2026-11-29.md`: notas da `v0.1.0` (publicada) com destaques,
+  mudanças perceptíveis, checklist de publicação, pós-deploy e limitações.
+- **Publicado nesta rodada:** tag `v0.1.0` e GitHub Release, por autorização
+  explícita do responsável, depois do merge das PRs #181 e #182. **Não** houve
+  deploy manual, alteração de Netlify/Supabase, secrets ou permissões, e as
+  migrations 26/27 continuam **não aplicadas** — até aplicá-las o rate limiting
+  fica inativo (fail-open, com log).
+
+### 11.6 Próximo passo recomendado
+
+1. Revisar e integrar a PR #181; em seguida esta PR (conflito apenas na
+   numeração da seção 10/11 deste documento).
+2. Aplicar as migrations `20261129000000` e `20261129000100` em **staging** e
+   rodar o roteiro de `docs/TESTE-REAL-PRODUCAO.md`.
+3. Responder D1 (backend E2E) para habilitar G7; em paralelo, executar G8 em
+   máquina com Chrome e registrar números reais.
+4. Escolher provedor de uptime/alertas (G11) e, se desejado, proteção de borda
+   contra abuso (G2).
+5. Decidir D12 (proteção da `main`) e publicar (ou não) uma GitHub Release —
+   pergunta obrigatória do `AGENTS.md`.
+
