@@ -24,6 +24,7 @@
 | [`ESCOPO-E-ARQUITETURA.md`](ESCOPO-E-ARQUITETURA.md) | Escopo do produto e arquitetura de referência. |
 | [`PLATFORM.md`](PLATFORM.md) | CI, ambientes, variáveis, deploy e limites do que está provisionado. |
 | [`../CONTRIBUTING.md`](../CONTRIBUTING.md) | Fluxo de contribuição, commits e PRs. |
+| [`HANDOFF-PROXIMO-AGENTE.md`](HANDOFF-PROXIMO-AGENTE.md) | **Comece aqui se você está assumindo:** o que falta, quem autoriza, como validar e as armadilhas já pagas. |
 
 ## Domínio e produto
 
