@@ -2,7 +2,8 @@ name: CI
 
 # Platform hardening (Issue #30): gates claros, sem continue-on-error.
 # Não enfraquecer checks. Deploy remoto permanece manual e autorizado.
-# Sem cache: npm — o repositório não versiona package-lock.json.
+# G5/D13: `package-lock.json` é versionado — CI instala com `npm ci` e cache do
+# npm; a política `.npmrc` (legacy-peer-deps=true) continua centralizada.
 
 on:
   push:
@@ -28,9 +29,10 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
 
-      - name: Install dependencies
-        run: npm install --no-audit --no-fund --legacy-peer-deps
+      - name: Install dependencies (lockfile)
+        run: npm ci --no-audit --no-fund
 
       - name: Check changelog
         run: npm run check:changelog
@@ -44,8 +46,9 @@ jobs:
       - name: Quality audit
         run: npm run audit
 
-      - name: Unit / domain tests
-        run: npm test
+      # G9: a mesma execução valida os pisos de cobertura de vitest.config.ts.
+      - name: Unit / domain tests with coverage
+        run: npm run test:coverage
 
       - name: Database integration tests
         run: npm run test:db

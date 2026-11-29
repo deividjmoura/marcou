@@ -32,7 +32,7 @@ canônicos.
 ## Desenvolvimento local
 
 ```bash
-npm install --no-audit --no-fund --legacy-peer-deps
+npm ci --no-audit --no-fund
 cp .env.example .env.local
 npm run dev
 ```
@@ -48,6 +48,8 @@ npm run check:changelog  # valida formato e exigência de CHANGELOG.md
 npm run lint             # eslint
 npm run typecheck        # tsc --noEmit
 npm run test             # testes de domínio (vitest)
+npm run test:coverage    # testes com pisos de cobertura (G9)
+npm run test:db          # integração PostgreSQL + RLS/rate limiting
 npm run test:db          # testes de integração em PostgreSQL real (embedded-postgres)
 npm run build            # build de produção
 ```
