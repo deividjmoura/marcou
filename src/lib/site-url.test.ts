@@ -1,5 +1,6 @@
-import {describe,expect,it,vi} from "vitest";
+import {afterEach,describe,expect,it,vi} from "vitest";
 import {getPublicSiteUrl,isPublicIndexingAllowed} from "./site-url";
+afterEach(()=>{vi.unstubAllEnvs();});
 describe("site-url",()=>{
 it("normalizes configured HTTPS origin",()=>{vi.stubEnv("NEXT_PUBLIC_SITE_URL","https://example.com/path");vi.stubEnv("NODE_ENV","production");expect(getPublicSiteUrl()).toBe("https://example.com");});
 it("rejects credentials and insecure production origin",()=>{vi.stubEnv("NEXT_PUBLIC_SITE_URL","https://user:pass@example.com");vi.stubEnv("NODE_ENV","production");expect(getPublicSiteUrl()).toBe("https://marcoou.netlify.app");});
