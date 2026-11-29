@@ -1,0 +1,4 @@
+"use client";
+import {useEffect} from "react";
+interface Props{error:Error&{digest?:string};reset:()=>void}
+export default function GlobalError({error,reset}:Props){useEffect(()=>{console.error("[marcou] global-error",{digest:error.digest});},[error.digest]);return <html lang="pt-BR"><body style={{margin:0,minHeight:"100vh",display:"grid",placeItems:"center",padding:24,background:"#f5f1ea",color:"#1b1b1b",fontFamily:"system-ui,sans-serif"}}><main style={{maxWidth:480,textAlign:"center"}} role="alert"><p>Erro crítico</p><h1>O Marcou não conseguiu se recuperar sozinho</h1><p>Recarregue a página. Se o problema continuar, volte ao início e tente novamente.</p>{error.digest?<p>Código do incidente: <code>{error.digest}</code></p>:null}<button type="button" onClick={reset} style={{marginTop:8,padding:"12px 22px",borderRadius:999,border:0,background:"#1b1b1b",color:"#f5f1ea",cursor:"pointer",fontSize:15,fontWeight:600}}>Recarregar</button></main></body></html>;}

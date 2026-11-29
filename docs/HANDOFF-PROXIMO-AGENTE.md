@@ -46,7 +46,7 @@ npm run check:changelog
 npm run lint                       # esperado: 0 erros, 8 avisos pré-existentes
 npm run typecheck
 npm run audit                      # segredos, guardas de env, gate de PKCE
-npm run test:coverage              # 55 arquivos / 503 testes no baseline
+npm run test:coverage              # 57 arquivos / 513 testes no baseline
 npm run test:db                    # 9 harnesses, 27 migrations, PostgreSQL embutido
 npm run build
 npm run migrations:report -- --last 3

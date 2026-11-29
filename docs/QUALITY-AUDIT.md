@@ -246,11 +246,11 @@ reproduzir", com `npm run test:coverage` no lugar de `npm test`.
 | Verificação | Comando | Resultado medido (29/11/2026) |
 | --- | --- | --- |
 | Changelog | `npm run check:changelog` | ok (estrutura válida) |
-| Lint | `npm run lint` | 0 erros, 10 avisos (`@next/next/no-img-element`), mesmos avisos pré-existentes |
+| Lint | `npm run lint` | 0 erros, 8 avisos (`@next/next/no-img-element`), mesmos avisos pré-existentes |
 | TypeScript | `npm run typecheck` | 0 erros |
 | Auditoria estática | `npm run audit` | 0 falhas, 0 avisos |
-| Testes unitários/DOM/rotas | `npm run test:coverage` | **55 arquivos / 503 testes passaram** (0 falhas) |
-| Cobertura (v8) | `npm run test:coverage` | linhas **60,38%**, statements **57,70%**, funções **55,30%**, branches **46,76%** (pisos: 58/55/52/45) |
+| Testes unitários/DOM/rotas | `npm run test:coverage` | **57 arquivos / 513 testes passaram** (0 falhas; inclui a #181 integrada) |
+| Cobertura (v8) | `npm run test:coverage` | linhas **60,08%**, statements **57,43%**, funções **54,94%**, branches **46,72%** (pisos: 58/55/52/45) |
 | Integração PostgreSQL | `npm run test:db` | **9 harnesses** aplicando as **27 migrations**: `db-check` 141/141, `social-foundation` 25/25, `identity`, `discovery`, `booking-concurrency`, `calendar`, `privileges` (matriz conforme o contrato), **`rls-isolation` 81/81** e **`rate-limit` 30/30** |
 | Build de produção | `npm run build` | sucesso (Next.js 16.4.0 Turbopack) |
 | Instalação reprodutível | `npm ci --no-audit --no-fund` | 459 pacotes, exit 0 (lockfile versionado) |

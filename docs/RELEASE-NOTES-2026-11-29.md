@@ -39,7 +39,7 @@ fechamento das pendências técnicas transversais (PR #182).
 - Primeiros testes de componente com **DOM real** (`jsdom`): seletor de tema e
   link de WhatsApp da reserva.
 - **Build reprodutível**: `package-lock.json` versionado, `npm ci` + cache npm.
-- Suíte atual: **55 arquivos / 503 testes** + **9 harnesses** de banco sobre as
+- Suíte atual: **57 arquivos / 513 testes** + **9 harnesses** de banco sobre as
   **27 migrations**.
 
 **Operação e documentação**

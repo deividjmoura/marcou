@@ -1,0 +1,2 @@
+import type {MetadataRoute} from "next";
+export default function manifest():MetadataRoute.Manifest{return {name:"Marcou — Agendamentos sem complicação",short_name:"Marcou",description:"Organize horários, serviços e agendamentos sem complicação.",start_url:"/",display:"standalone",background_color:"#f5f1ea",theme_color:"#1b1b1b",icons:[{src:"/branding/marcou-logo.svg",sizes:"any",type:"image/svg+xml",purpose:"any"},{src:"/branding/marcou-logo.png",sizes:"512x512",type:"image/png",purpose:"any"}]};}

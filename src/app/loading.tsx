@@ -1,0 +1,1 @@
+export default function Loading(){return <main className="page-shell page-loading" role="status" aria-live="polite"><div className="loading-card"><span className="loading-spinner" aria-hidden="true"/><p>Carregando…</p></div></main>;}

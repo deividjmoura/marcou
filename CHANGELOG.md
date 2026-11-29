@@ -11,6 +11,8 @@ Toda Pull Request com mudanças relevantes deve atualizar a seção `## [Unrelea
 
 ### Adicionado
 
+- Hardening inicial de abertura pública (G1/G3/G4/G6): cabeçalhos HTTP com CSP Report-Only, error boundaries/404/loading, canonical e cards OG/Twitter para perfis, robots/sitemap/manifest/favicon com bloqueio de indexação em Deploy Previews, CODEOWNERS, SECURITY.md, templates GitHub e Dependabot. Sem CSP enforce ou mudanças em serviços externos.
+- Handoff técnico em `docs/FECHAMENTO-AGENTES.md` para a revisão de endurecimento de abertura pública: escopo aprovado G1/G3/G4/G6, correções de preview/noindex e instrumentação da apresentação, e pendências G2/G5/G7/D9/D12. Registro de planejamento; não afirma implementação ou testes concluídos.
 - Rate limiting server-side para abuso/força bruta (G2/D9): migration `20261129000000_rate_limit_buckets.sql` com `rate_limit_buckets` (RLS sem política, só `service_role`), RPC atômica `consume_rate_limit()` e `prune_rate_limit_buckets()`; `src/lib/rate-limit.ts` (políticas e extração de IP confiável) e `src/server/rate-limit.ts` (HMAC do sujeito, fail-open logado) aplicados a login, cadastro, reenvio de confirmação, recuperação de senha e criação de reserva. Nenhum IP/e-mail é persistido em claro; o cron interno (`GET /api/cron`) remove janelas antigas.
 - Log estruturado e redigido (G11) em `src/server/log.ts` (uma linha JSON por evento, chaves sensíveis redigidas, erros apenas como `errorName`/`digest`) com eventos `rate_limit_blocked`, `rate_limit_unavailable`, `cron_reminders_failed`, `cron_job_failed` e `rate_limit_prune_failed`; `docs/OBSERVABILIDADE.md` com sinais, alertas recomendados, runbook e o que depende do responsável.
 - Auditoria automatizada de RLS e isolamento entre tenants (G12): `scripts/rls-isolation-check.mjs` (81 verificações no PostgreSQL embutido, ligado a `npm run test:db`) cobre catálogo (RLS, `security_invoker`, policies, `EXECUTE` por papel, Storage) e fluxos cruzados entre dois tenants, prestador oculto, clientes e usuário alheio; `docs/SEGURANCA-ISOLAMENTO.md` registra contratos, achados e riscos residuais.
@@ -33,6 +35,8 @@ Toda Pull Request com mudanças relevantes deve atualizar a seção `## [Unrelea
 ### Segurança
 
 - Migration `20261129000100_harden_legal_rpc_grants.sql` (G12): revoga `EXECUTE` de `PUBLIC`/`anon` em `record_legal_acceptances()`, `has_current_legal_acceptances()` e `get_pending_legal_documents()`, mantendo `authenticated` e `service_role`.
+
+### Adicionado
 
 - Tema claro/escuro/automático (Issue #121): cookie `marcou-theme`, resolução de `prefers-color-scheme` antes da hidratação, seletor global acessível e cores de estados/telas migradas para tokens semânticos.
 - ADR de pagamentos `docs/ADR-PAGAMENTOS.md` (Issue #28): separa a máquina de estados financeira do estado da reserva, recomenda Pix manual na Fase 1 e compara Asaas, Mercado Pago e Efí para futura Fase 2, com riscos, controles e decisões do responsável. Somente documentação; nenhuma integração ou transação foi ativada.

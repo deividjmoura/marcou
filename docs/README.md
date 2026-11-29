@@ -60,7 +60,7 @@
 | [`TESTE-REAL-PRODUCAO.md`](TESTE-REAL-PRODUCAO.md) | Roteiro do teste real em produção (migrations, envs, rollback). |
 | [`FECHAMENTO-AGENTES.md`](FECHAMENTO-AGENTES.md) | Runbook e estado do fechamento técnico (G1…G18, D1…D13). |
 | [`RUNBOOK-MIGRATIONS-STAGING.md`](RUNBOOK-MIGRATIONS-STAGING.md) | Aplicar as migrations 26/27 em staging: pré-condições, verificação, smoke e rollback. |
-| `.github/SECURITY.md` | Política de reporte de vulnerabilidades — entra com a PR #181 (ainda não está na `main`). |
+| [`../.github/SECURITY.md`](../.github/SECURITY.md) | Como reportar vulnerabilidades. |
 
 ## Release
 
