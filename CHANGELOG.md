@@ -21,7 +21,7 @@ Toda Pull Request com mudanças relevantes deve atualizar a seção `## [Unrelea
 - Índice da documentação em `docs/README.md` (G18), agrupado por área, com convenções de handoff e pendências do responsável.
 - `npm run migrations:report` (`scripts/migrations-report.mjs`): lista ordenada das migrations com prefixo de versão do Supabase e digest SHA-256 curto, para comparar com `supabase_migrations.schema_migrations` antes de aplicar. Somente leitura, sem rede.
 - `docs/RUNBOOK-MIGRATIONS-STAGING.md`: roteiro para aplicar as migrations 26 e 27 em staging, com pré-condições, verificação pós-aplicação, smoke S1–S9, rollback e modelo de evidência.
-- `docs/RELEASE-NOTES-2026-11-29.md`: notas da `v0.1.0` (publicada após o merge das PRs #181/#182).
+- `docs/RELEASE-NOTES-2026-11-29.md`: notas da `v0.1.0`, publicada após o merge das PRs #181/#182 (tag e GitHub Release criados com autorização do responsável; nenhum deploy ou migration executados).
 - `docs/HANDOFF-PROXIMO-AGENTE.md`: fila de pendências (staging, alertas, E2E, Lighthouse, borda, Storage, GitHub), o que cada uma exige de acesso/autorização, critérios de aceite e as armadilhas encontradas nesta rodada.
 
 ### Alterado

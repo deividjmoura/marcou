@@ -1,13 +1,20 @@
-# Notas de release — Rascunho (29/11/2026)
+# Notas de release — v0.1.0 (29/11/2026)
 
-> **Status: RASCUNHO — não publicada.** Nenhuma tag, GitHub Release nem deploy
-> foi criado. A publicação exige autorização explícita do responsável, o merge
-> das PRs citadas e a aplicação das migrations (ver
-> `docs/RUNBOOK-MIGRATIONS-STAGING.md`).
+> **Status: publicada como `v0.1.0` em 29/11/2026**, por autorização explícita
+> do responsável, após o merge das PRs #181 e #182. Este arquivo é a fonte das
+> notas do GitHub Release da tag `v0.1.0`.
 >
-> Sugestão de versão: **`v0.1.0`** (o repositório não tem tags; `package.json`
-> está em `0.1.0`). Se preferir que a primeira tag seja só o baseline público,
-> use `v0.1.0` agora e `v0.2.0` quando o social/Calendar entrar em produção.
+> **Atenção — diferença entre código e banco:** as migrations 26 e 27
+> (`rate_limit_buckets` e grants das RPCs legais) **não foram aplicadas** em
+> nenhum ambiente Supabase. O código da release é seguro nesse estado: o rate
+> limiting é *fail-open* e loga `rate_limit_unavailable` até a migration ser
+> aplicada. Aplicar em staging/produção segue
+> `docs/RUNBOOK-MIGRATIONS-STAGING.md` e `docs/TESTE-REAL-PRODUCAO.md`, com a
+> aprovação do responsável.
+>
+> Versão anterior: nenhuma (esta é a primeira tag do repositório; `package.json`
+> em `0.1.0`). Próxima release sugerida: `v0.2.0`, quando social/Calendar
+> entrarem em produção.
 
 ---
 

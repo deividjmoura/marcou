@@ -66,7 +66,7 @@
 
 | Documento | Objetivo |
 | --- | --- |
-| [`RELEASE-NOTES-2026-11-29.md`](RELEASE-NOTES-2026-11-29.md) | **Rascunho** das notas da `v0.1.0`: destaques, migrations, checklist e limitações. Nenhuma tag/Release publicada. |
+| [`RELEASE-NOTES-2026-11-29.md`](RELEASE-NOTES-2026-11-29.md) | Notas da `v0.1.0` (publicada): destaques, migrations, checklist e limitações. |
 
 ## Decisões (ADRs)
 

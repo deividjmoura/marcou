@@ -329,11 +329,13 @@ dos commits, não omitidas.
 - `docs/RUNBOOK-MIGRATIONS-STAGING.md`: aplicar as migrations 26 e 27 em
   staging — pré-condições (inclusive evidência dos grants antes/depois),
   aplicação, verificação, smoke S1–S9, rollback e modelo de evidência.
-- `docs/RELEASE-NOTES-2026-11-29.md`: rascunho da `v0.1.0` com destaques,
+- `docs/RELEASE-NOTES-2026-11-29.md`: notas da `v0.1.0` (publicada) com destaques,
   mudanças perceptíveis, checklist de publicação, pós-deploy e limitações.
-- **Nada foi publicado:** sem tag, sem GitHub Release, sem deploy e sem
-  aplicação em nenhum Supabase. A publicação depende de autorização explícita
-  do responsável e do merge das PRs #181/#182.
+- **Publicado nesta rodada:** tag `v0.1.0` e GitHub Release, por autorização
+  explícita do responsável, depois do merge das PRs #181 e #182. **Não** houve
+  deploy manual, alteração de Netlify/Supabase, secrets ou permissões, e as
+  migrations 26/27 continuam **não aplicadas** — até aplicá-las o rate limiting
+  fica inativo (fail-open, com log).
 
 ### 11.6 Próximo passo recomendado
 
