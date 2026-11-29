@@ -194,8 +194,21 @@ npm run test:db
 npm run build
 ```
 
-Resultados reais e o SHA exato ficam no corpo da PR. Falhas encontradas durante a
-rodada (e corrigidas) estão registradas no histórico dos commits, não omitidas.
+Resultado local (head `5f401b4`, 29/11/2026): todos verdes — lint 0 erros/8
+avisos, typecheck 0 erros, audit 0 falhas, `test:coverage` 55 arquivos/503 testes
+com cobertura 60,43/57,75/55,43/46,79, `test:db` com 9 harnesses e `build`
+sucedido.
+
+CI do GitHub Actions (run `46270694048`): **`quality` passou** (todos os passos,
+incluindo `Database integration tests` e `Production build`), Netlify
+`Header rules`, `Redirect rules` e `deploy-preview` passaram. A **primeira**
+execução da CI (`46270457349`) falhou no passo `Quality audit` porque o gate de
+PKCE não conhecia o novo cliente `service_role` do rate limiting — falha real,
+registrada aqui e corrigida no commit `fix(tooling)` (allowlist explícita e
+verificada), sem afrouxar nenhum check.
+
+Falhas encontradas durante a rodada (e corrigidas) estão registradas no histórico
+dos commits, não omitidas.
 
 ### 11.3 Decisões tomadas (e por quê)
 
