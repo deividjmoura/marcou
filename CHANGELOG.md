@@ -11,6 +11,14 @@ Toda Pull Request com mudanças relevantes deve atualizar a seção `## [Unrelea
 
 ### Adicionado
 
+- Hardening inicial de abertura pública (G1/G3/G4/G6): cabeçalhos HTTP com CSP Report-Only, error boundaries/404/loading, canonical e cards OG/Twitter para perfis, robots/sitemap/manifest/favicon com bloqueio de indexação em Deploy Previews, CODEOWNERS, SECURITY.md, templates GitHub e Dependabot. Sem CSP enforce ou mudanças em serviços externos.
+
+### Adicionado
+
+- Handoff técnico em `docs/FECHAMENTO-AGENTES.md` para a revisão de endurecimento de abertura pública: escopo aprovado G1/G3/G4/G6, correções de preview/noindex e instrumentação da apresentação, e pendências G2/G5/G7/D9/D12. Registro de planejamento; não afirma implementação ou testes concluídos.
+
+### Adicionado
+
 - Tema claro/escuro/automático (Issue #121): cookie `marcou-theme`, resolução de `prefers-color-scheme` antes da hidratação, seletor global acessível e cores de estados/telas migradas para tokens semânticos.
 - ADR de pagamentos `docs/ADR-PAGAMENTOS.md` (Issue #28): separa a máquina de estados financeira do estado da reserva, recomenda Pix manual na Fase 1 e compara Asaas, Mercado Pago e Efí para futura Fase 2, com riscos, controles e decisões do responsável. Somente documentação; nenhuma integração ou transação foi ativada.
 - ADR de segurança da demo do feed `docs/ADR-DEMO-FEED-LOCKS.md` (Issue #132): define gate duplo Deploy Preview + flag explícita, geração condicional para excluir fixtures do bundle de produção, isolamento sem Supabase/Auth e testes de não vazamento. Somente desenho; implementação segue bloqueada pelo feed funcional.

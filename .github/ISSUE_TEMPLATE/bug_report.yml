@@ -1,0 +1,27 @@
+name: Relatar um bug
+description: Reporte um comportamento incorreto no Marcou.
+title: "[BUG] "
+labels: [bug]
+body:
+  - type: textarea
+    id: expected
+    attributes:
+      label: Comportamento esperado
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Comportamento observado (sem dados pessoais)
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Como reproduzir
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Ambiente / navegador

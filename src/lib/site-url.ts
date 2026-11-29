@@ -1,0 +1,4 @@
+const DEFAULT_PRODUCTION_ORIGIN="https://marcoou.netlify.app";
+function parseOrigin(value?:string):string|null{if(!value)return null;try{const u=new URL(value.replace(/[\u0000-\u001f\u007f]/g,"").trim());if(u.username||u.password)return null;if(u.protocol!=="https:"&&!(u.protocol==="http:"&&u.hostname==="localhost"))return null;return u.origin;}catch{return null;}}
+export function getPublicSiteUrl():string{return parseOrigin(process.env.NEXT_PUBLIC_SITE_URL)??(process.env.NODE_ENV==="production"?DEFAULT_PRODUCTION_ORIGIN:"http://localhost:3000");}
+export function isPublicIndexingAllowed():boolean{const c=process.env.CONTEXT?.toLowerCase(),v=process.env.VERCEL_ENV?.toLowerCase();if(c&&c!=="production")return false;if(v&&v!=="production")return false;return process.env.NODE_ENV==="production";}
