@@ -154,3 +154,49 @@ Todos: leiam `.agent-coordination/state.json` (branch `coordination/agents`) e e
 - **Não implementa** o trabalho dos Agents 1–5. Audita cada alegação contra o GitHub (SHA exato, CI no SHA, SHA do merge, vínculo com issue, estado da branch) e mantém a ordem de merges.
 - Onda 4 (só depois dos merges): apagar branches **comprovadamente integradas** (PR `MERGED` + tip remoto igual ao `headRefOid`, ou sem commits exclusivos). Preservar `main`, `coordination/agents`, branches de PR aberta e branches com trabalho exclusivo, com o motivo registrado. Autoridade para apagar branches: seção 0.
 - Relatório final no `state.json`: SHAs verificados, PRs mergeadas/fechadas, issues, branches removidas/preservadas, pendências do responsável (seção 7) e a **pergunta sobre GitHub Release** (ver `AGENTS.md`; sem autorização explícita, nada de tag nem Release).
+
+
+## 10. Handoff — endurecimento de abertura pública (revisão do pacote Agent 1, 2026-11-29)
+
+### Estado desta revisão
+
+- Pacote recebido: `agon-agent_1-63ac6801.zip`; artefatos relevantes: `public/marcou-fechamento.patch`, `public/marcou-fechamento.diff`, `public/pendencias-marcou.md` e a aplicação Vite usada para apresentar o relatório.
+- Base indicada pelo pacote: `dd6a810`; conferida contra `main` em 2026-11-29: SHA completo `dd6a81023a81b3b86614decb04e783f2e463f881`.
+- Esta seção é um handoff de execução, **não** uma declaração de que o patch foi aplicado, testado ou integrado. Nenhuma mudança em produção, Netlify, Supabase, Google Cloud, OAuth, SMTP ou secrets está autorizada por este registro.
+
+### Escopo técnico aprovado para implementação
+
+O responsável concordou com a direção técnica dos itens abaixo. O próximo agente deve reconstruí-los/aplicá-los sobre a `main` atual, sem presumir que o patch de 28/11 continua aplicável sem revisão:
+
+1. **G1 — cabeçalhos de segurança:** centralizar os cabeçalhos em módulo testável e aplicá-los globalmente no Next.js. CSP deve começar em `Content-Security-Policy-Report-Only`; não migrar para enforce sem nonce/middleware e validação de compatibilidade. Não acrescentar `includeSubDomains` ou `preload` ao HSTS sem confirmar cobertura de todos os subdomínios.
+2. **G3 — estados de erro/carregamento:** criar estados acessíveis para erro global, erro de rota, 404 e carregamento, respeitando os contratos do App Router e mantendo ações de recuperação simples.
+3. **G4 — SEO/compartilhamento:** adicionar robots, sitemap, manifest/ícone e metadados Open Graph para páginas públicas de profissionais. O sitemap deve usar origem canônica de produção e incluir apenas perfis públicos/ativos. **Deploy Previews e Branch Deploys devem receber `noindex`**; não permitir que URLs de preview entrem no sitemap ou sejam indexadas.
+4. **G6 — higiene do repositório:** adicionar/ajustar `SECURITY.md`, `CODEOWNERS`, Dependabot e templates de issue/PR. Confirmar os responsáveis reais antes de preencher CODEOWNERS; não inventar logins.
+
+### Correções obrigatórias identificadas na revisão
+
+- A aplicação Vite incluída no ZIP é uma **apresentação do relatório**, não a aplicação Next.js do Marcou. Não copiar `src/App.tsx`, `index.html`, `package.json` ou o `package-lock.json` dessa apresentação para o produto.
+- O `index.html` da apresentação contém instrumentação DesignArena/rrweb: gravação de interações e envio de page-view. Isso não foi encontrado no patch do produto e não deve ser transplantado. Não publicar a apresentação com essa instrumentação sem avaliação/remoção e consentimento apropriado.
+- A apresentação descreve G5 como parte do fechamento, mas o patch de produto não inclui `package-lock.json`. O lockfile do ZIP pertence ao Vite de apresentação e **não resolve G5 do Marcou**.
+- Não declarar G1/G3/G4/G6 concluídos apenas porque aparecem no patch. Exigir revisão do diff aplicado, testes e CI no SHA exato.
+- O patch foi elaborado sobre `dd6a810`; se a `main` tiver avançado, rebasear/reconstruir sem sobrescrever trabalho concorrente. Não fazer force-push.
+
+### Itens que permanecem para outro agente / decisão do responsável
+
+- **G2 — rate limiting:** não implementado. Exige desenho da camada (Netlify/Edge/Upstash), limites por rota e proteção contra abuso sem bloquear clientes legítimos. Relaciona-se à decisão D9.
+- **G5 — lockfile do Marcou:** gerar `package-lock.json` a partir do `package.json` real do repositório, validar `npm ci` e ajustar CI/cache apenas depois de confirmar a política `.npmrc` e compatibilidade de dependências. Não usar o lockfile da apresentação.
+- **G7 — E2E/Playwright:** continua dependente da decisão D1 e do escopo do ADR-E2E.
+- **D9 — rate limiting, uptime e alertas:** decisão/infraestrutura pendente do responsável; não provisionar serviços nem secrets.
+- **D12 — proteção da `main`:** continua decisão do responsável. Não alterar branch protection como parte desta tarefa.
+- Lighthouse, acessibilidade manual/leitor de tela, testes reais de Auth/Google/e-mail/Storage e revisão visual em dispositivos continuam pendentes conforme seções 4 e 5.
+
+### Definition of Done para o próximo agente
+
+- [ ] Criar branch própria a partir do SHA atual da `main`; registrar SHA completo de base e head.
+- [ ] Aplicar somente G1, G3, G4 e G6; uma PR focada, sem alterações na apresentação Vite.
+- [ ] Cobrir cabeçalhos, política de preview/noindex, sitemap e estados de erro com testes automatizados.
+- [ ] Confirmar que sitemap não inclui preview, perfil privado/inativo, URL inválida ou origem não canônica.
+- [ ] Executar, na ordem do projeto: `npm run check:changelog`, `npm run lint`, `npm run typecheck`, `npm run audit`, `npm test`, `npm run test:db` e `npm run build`.
+- [ ] Registrar resultados reais e links dos checks no SHA exato. Se algum comando não puder ser executado, declarar explicitamente o bloqueio; não inferir sucesso.
+- [ ] Atualizar `CHANGELOG.md` em `[Unreleased]` e abrir PR para revisão. Não mergear se qualquer check obrigatório estiver vermelho.
+- [ ] Deixar G2/G5/G7/D9/D12 e verificações manuais listados como pendentes, com próximo passo e dependência.
