@@ -102,14 +102,26 @@ describe("providerSettingsSchema", () => {
     }).success).toBe(true);
   });
 
-  it("rejeita slug inválido ao editar o negócio", () => {
+  it("rejeita slug reservado ao editar o negócio", () => {
     expect(providerSettingsSchema.safeParse({
-      slug: "Studio Novo",
+      slug: "admin",
       displayName: "Studio Ana",
       timezone: "America/Sao_Paulo",
       isPublished: true,
       bookingHoldMinutes: 30,
     }).success).toBe(false);
+  });
+
+  it("normaliza slug com espaços ao editar o negócio", () => {
+    const result = providerSettingsSchema.safeParse({
+      slug: "Studio Novo",
+      displayName: "Studio Ana",
+      timezone: "America/Sao_Paulo",
+      isPublished: true,
+      bookingHoldMinutes: 30,
+    });
+    expect(result.success).toBe(true);
+    if (result.success) expect(result.data.slug).toBe("studio-novo");
   });
 });
 
@@ -119,7 +131,6 @@ describe("isoDate", () => {
   });
 
   it("rejeita data impossível normalizada pelo JavaScript", () => {
-    // new Date("2026-02-30T00:00:00Z") vira 02/03; o round-trip revela a fraude.
     expect(isoDate.safeParse("2026-02-30").success).toBe(false);
   });
 
@@ -144,5 +155,32 @@ describe("bookingInputSchema", () => {
         customerName: "Ana",
       }).success,
     ).toBe(false);
+  });
+});
+
+describe("providerInputSchema reserved slugs", () => {
+  it("rejeita handles reservados da aplicação", () => {
+    for (const slug of ["admin", "login", "painel", "marcou", "api"]) {
+      const result = providerInputSchema.safeParse({
+        slug,
+        displayName: "Studio",
+        timezone: "America/Sao_Paulo",
+        isPublished: true,
+        bookingHoldMinutes: 30,
+      });
+      expect(result.success).toBe(false);
+    }
+  });
+
+  it("normaliza e aceita slug legítimo com maiúsculas", () => {
+    const result = providerInputSchema.safeParse({
+      slug: "Studio Ana",
+      displayName: "Studio Ana",
+      timezone: "America/Sao_Paulo",
+      isPublished: true,
+      bookingHoldMinutes: 30,
+    });
+    expect(result.success).toBe(true);
+    if (result.success) expect(result.data.slug).toBe("studio-ana");
   });
 });
