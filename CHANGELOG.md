@@ -11,6 +11,24 @@ Toda Pull Request com mudanças relevantes deve atualizar a seção `## [Unrelea
 
 ### Adicionado
 
+- Rate limiting server-side para abuso/força bruta (G2/D9): migration `20261129000000_rate_limit_buckets.sql` com `rate_limit_buckets` (RLS sem política, só `service_role`), RPC atômica `consume_rate_limit()` e `prune_rate_limit_buckets()`; `src/lib/rate-limit.ts` (políticas e extração de IP confiável) e `src/server/rate-limit.ts` (HMAC do sujeito, fail-open logado) aplicados a login, cadastro, reenvio de confirmação, recuperação de senha e criação de reserva. Nenhum IP/e-mail é persistido em claro; o cron interno (`GET /api/cron`) remove janelas antigas.
+- Log estruturado e redigido (G11) em `src/server/log.ts` (uma linha JSON por evento, chaves sensíveis redigidas, erros apenas como `errorName`/`digest`) com eventos `rate_limit_blocked`, `rate_limit_unavailable`, `cron_reminders_failed`, `cron_job_failed` e `rate_limit_prune_failed`; `docs/OBSERVABILIDADE.md` com sinais, alertas recomendados, runbook e o que depende do responsável.
+- Auditoria automatizada de RLS e isolamento entre tenants (G12): `scripts/rls-isolation-check.mjs` (81 verificações no PostgreSQL embutido, ligado a `npm run test:db`) cobre catálogo (RLS, `security_invoker`, policies, `EXECUTE` por papel, Storage) e fluxos cruzados entre dois tenants, prestador oculto, clientes e usuário alheio; `docs/SEGURANCA-ISOLAMENTO.md` registra contratos, achados e riscos residuais.
+- Harness de rate limiting no banco (G2): `scripts/rate-limit-check.mjs` (30 verificações) prova incremento atômico sob concorrência, rotação de janela, `Retry-After`, poda idempotente e privilégios restritos a `service_role`.
+- Testes de componente com DOM real (G10): `jsdom` + `src/components/theme-switcher.dom.test.tsx` (select acessível, troca de tema, cookie) e `src/app/reserva/[id]/whatsapp-action.dom.test.tsx` (link `wa.me` seguro e oculto para telefone inválido).
+- Índice da documentação em `docs/README.md` (G18), agrupado por área, com convenções de handoff e pendências do responsável.
+
+### Alterado
+
+- Build e CI (G5/D13): `package-lock.json` passa a ser versionado; a CI instala com `npm ci --no-audit --no-fund` e `cache: npm`, mantendo `legacy-peer-deps=true` centralizado em `.npmrc`. `README.md` e `docs/PLATFORM.md` atualizados.
+- Cobertura de testes (G9): `@vitest/coverage-v8` com `npm run test:coverage`, relatórios `text-summary`/`json-summary` e pisos em `vitest.config.ts` (linhas 58, statements 55, funções 52, branches 45) executados na CI.
+- `GET /api/cron` agora também executa a poda de janelas de rate limiting e responde `jobs.rateLimitBuckets`, sem derrubar o job principal quando a poda falha.
+- `docs/TESTE-REAL-PRODUCAO.md` passa a listar 27 migrations (incluindo as duas novas) na ordem de aplicação.
+
+### Segurança
+
+- Migration `20261129000100_harden_legal_rpc_grants.sql` (G12): revoga `EXECUTE` de `PUBLIC`/`anon` em `record_legal_acceptances()`, `has_current_legal_acceptances()` e `get_pending_legal_documents()`, mantendo `authenticated` e `service_role`.
+
 - Tema claro/escuro/automático (Issue #121): cookie `marcou-theme`, resolução de `prefers-color-scheme` antes da hidratação, seletor global acessível e cores de estados/telas migradas para tokens semânticos.
 - ADR de pagamentos `docs/ADR-PAGAMENTOS.md` (Issue #28): separa a máquina de estados financeira do estado da reserva, recomenda Pix manual na Fase 1 e compara Asaas, Mercado Pago e Efí para futura Fase 2, com riscos, controles e decisões do responsável. Somente documentação; nenhuma integração ou transação foi ativada.
 - ADR de segurança da demo do feed `docs/ADR-DEMO-FEED-LOCKS.md` (Issue #132): define gate duplo Deploy Preview + flag explícita, geração condicional para excluir fixtures do bundle de produção, isolamento sem Supabase/Auth e testes de não vazamento. Somente desenho; implementação segue bloqueada pelo feed funcional.

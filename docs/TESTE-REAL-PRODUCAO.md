@@ -56,9 +56,9 @@ a passo, o Marcou em ambiente publicado após a Rodada 7.
 
 ---
 
-## Fase 1 — Ordem de aplicação das migrations (25 arquivos, incluindo PR #142, Storage e #170)
+## Fase 1 — Ordem de aplicação das migrations (27 arquivos, incluindo PR #142, Storage, #170, rate limiting G2 e hardening G12)
 
-### 1.1 Inventário completo das 25 migrations na `main`
+### 1.1 Inventário completo das 27 migrations na `main`
 
 | # | Arquivo em `supabase/migrations/` | Escopo principal | Observação |
 | --- | --- | --- | --- |
@@ -87,6 +87,8 @@ a passo, o Marcou em ambiente publicado após a Rodada 7.
 | 23 | `20261128000600_provider_avatar_storage.sql` | Coluna `providers.avatar_path` e políticas Storage para avatar no bucket `service-images` (PR `#160`, `#53`) | **Depende de #21 (`service-images`)** |
 | 24 | `20261128000700_email_delivery_queue.sql` | Tabela server-only `email_delivery_queue` (sem PII/corpo) e RPCs idempotentes (PR `#162`, `#26`) | Aditiva (desligada por padrão) |
 | 25 | `20261128000800_email_queue_recipient_binding.sql` | Vincula destinatário da fila de e-mail ao cliente/prestador da reserva e reafirma grants server-only (PR `#170`, `#26`) | Hardening / Aditiva (**depende de #24**) |
+| 26 | `20261129000000_rate_limit_buckets.sql` | Rate limiting por janela fixa (G2/D9): `rate_limit_buckets`, `consume_rate_limit()`, `prune_rate_limit_buckets()`; só `service_role` | Aditiva / Segurança (sem PII em claro) |
+| 27 | `20261129000100_harden_legal_rpc_grants.sql` | Revoga `EXECUTE` de `anon`/`PUBLIC` nas RPCs legais (G12) | Segurança |
 
 ### 1.2 Tratamento da ordem fora de sequência da PR #142 e dependências Storage
 
@@ -136,7 +138,8 @@ Escolha o procedimento correspondente ao estado retornado:
   Por padrão, o `supabase db push` recusa migrations com timestamp anterior ao maior
   timestamp já registrado no remoto. Use `--include-all` após revisar o dry-run —
   ele aplicará `20261125120000` → `20261125130000` → eventuais pendentes até
-  `20261128000100` → `20261128000200` até `20261128000800` nessa ordem exata:
+  `20261128000100` → `20261128000200` até `20261128000800` e então
+  `20261129000000` → `20261129000100` nessa ordem exata:
   ```bash
   supabase db push --dry-run --include-all
   # Confirmar que 20261125120000/130000 aparecem ANTES de 20261128000200

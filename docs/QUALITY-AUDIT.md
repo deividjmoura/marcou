@@ -233,3 +233,35 @@ de E2E (Issue `#31`, Fase 1 do *Escopo refinado*):
 5. **Fase 5 — Segurança e *rate limiting*:** revisão de autorização server-side, RLS e adoção de *rate limiting* nos pontos públicos (cadastro, recuperação de senha, reserva) em coordenação com a Issue `#30`.
 6. **Cobertura de testes:** não há relatório de cobertura configurado no Vitest; nenhum percentual de cobertura é reportado.
 
+
+---
+
+# Adendo — rodada de fechamento G12/G2/G11/G5/G9/G10 (29/11/2026)
+
+Medições reais executadas na branch `arena/2f584191-marcou` (base `dd6a810`),
+com `npm ci --no-audit --no-fund` antes de cada sequência. O SHA exato do head
+fica no corpo da PR correspondente; os comandos são os mesmos do "Como
+reproduzir", com `npm run test:coverage` no lugar de `npm test`.
+
+| Verificação | Comando | Resultado medido (29/11/2026) |
+| --- | --- | --- |
+| Changelog | `npm run check:changelog` | ok (estrutura válida) |
+| Lint | `npm run lint` | 0 erros, 10 avisos (`@next/next/no-img-element`), mesmos avisos pré-existentes |
+| TypeScript | `npm run typecheck` | 0 erros |
+| Auditoria estática | `npm run audit` | 0 falhas, 0 avisos |
+| Testes unitários/DOM/rotas | `npm run test:coverage` | **55 arquivos / 503 testes passaram** (0 falhas) |
+| Cobertura (v8) | `npm run test:coverage` | linhas **60,38%**, statements **57,70%**, funções **55,30%**, branches **46,76%** (pisos: 58/55/52/45) |
+| Integração PostgreSQL | `npm run test:db` | **9 harnesses** aplicando as **27 migrations**: `db-check` 141/141, `social-foundation` 25/25, `identity`, `discovery`, `booking-concurrency`, `calendar`, `privileges` (matriz conforme o contrato), **`rls-isolation` 81/81** e **`rate-limit` 30/30** |
+| Build de produção | `npm run build` | sucesso (Next.js 16.4.0 Turbopack) |
+| Instalação reprodutível | `npm ci --no-audit --no-fund` | 459 pacotes, exit 0 (lockfile versionado) |
+
+## O que mudou nesta rodada na lista de pendências
+
+- **Item 5 (rate limiting/RLS):** *rate limiting* implementado e validado no
+  banco e na aplicação (G2/D9); auditoria de RLS/isolamento automatizada (G12).
+  A camada de borda/CDN e o alerta externo continuam pendentes do responsável.
+- **Item 6 (cobertura):** deixou de ser "não configurada" — há relatório e pisos
+  no CI (G9), além de testes de componente com DOM real via `jsdom` (G10).
+- **Itens 2–4 (E2E, acessibilidade e Core Web Vitals):** seguem **bloqueados**
+  pela decisão D1 e pela ausência de navegador no ambiente desta rodada. Nenhum
+  número de Lighthouse/axe é reportado aqui sem medição real.
