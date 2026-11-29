@@ -9,6 +9,11 @@ vi.mock("@/lib/env", () => ({ isSupabaseConfigured: vi.fn(() => true) }));
 
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 
+const rateLimitMock = vi.hoisted(() => ({ enforceRateLimit: vi.fn() }));
+vi.mock("@/server/rate-limit", () => ({
+  enforceRateLimit: rateLimitMock.enforceRateLimit,
+}));
+
 vi.mock("@/server/bookings", () => ({
   getAvailableSlots: vi.fn(),
   createBooking: vi.fn(),
@@ -143,6 +148,36 @@ describe("bookSlotAction", () => {
     mockedRedirect.mockReset();
     mockedIsSupabaseConfigured.mockReturnValue(true);
     mockedGetCurrentUser.mockResolvedValue({ id: "user-1" } as never);
+    rateLimitMock.enforceRateLimit.mockReset();
+    rateLimitMock.enforceRateLimit.mockResolvedValue({
+      allowed: true,
+      retryAfterSeconds: 0,
+      skipped: true,
+    });
+  });
+
+  it("bloqueia reserva quando o ator excede o limite de criação", async () => {
+    rateLimitMock.enforceRateLimit.mockResolvedValue({
+      allowed: false,
+      retryAfterSeconds: 120,
+      skipped: false,
+    });
+    const formData = new FormData();
+    formData.set("slug", "studio-ana");
+    formData.set("serviceId", "123e4567-e89b-12d3-a456-426614174000");
+    formData.set("startsAt", "2026-12-01T12:00:00.000Z");
+    formData.set("date", "2026-12-01");
+    formData.set("customerName", "Cliente");
+    formData.set("customerPhone", "");
+
+    const result = await bookSlotAction({}, formData);
+
+    expect(result.error).toMatch(/2 min/);
+    expect(mockedCreateBooking).not.toHaveBeenCalled();
+    expect(rateLimitMock.enforceRateLimit).toHaveBeenCalledWith(
+      expect.objectContaining({ bucket: "booking.create" }),
+      { identifier: "user-1" },
+    );
   });
 
   it("redireciona para a reserva após sucesso (redirect fora do try/catch)", async () => {
