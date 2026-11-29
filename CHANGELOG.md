@@ -9,6 +9,10 @@ Toda Pull Request com mudanças relevantes deve atualizar a seção `## [Unrelea
 
 ## [Unreleased]
 
+### Documentação
+
+- Handoff técnico em `docs/FECHAMENTO-AGENTES.md` para a revisão de endurecimento de abertura pública: escopo aprovado G1/G3/G4/G6, correções de preview/noindex e instrumentação da apresentação, e pendências G2/G5/G7/D9/D12. Registro de planejamento; não afirma implementação ou testes concluídos.
+
 ### Adicionado
 
 - Tema claro/escuro/automático (Issue #121): cookie `marcou-theme`, resolução de `prefers-color-scheme` antes da hidratação, seletor global acessível e cores de estados/telas migradas para tokens semânticos.
