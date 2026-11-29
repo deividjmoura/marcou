@@ -170,8 +170,8 @@ O responsável concordou com a direção técnica dos itens abaixo. O próximo a
 
 1. **G1 — cabeçalhos de segurança:** centralizar os cabeçalhos em módulo testável e aplicá-los globalmente no Next.js. CSP deve começar em `Content-Security-Policy-Report-Only`; não migrar para enforce sem nonce/middleware e validação de compatibilidade. Não acrescentar `includeSubDomains` ou `preload` ao HSTS sem confirmar cobertura de todos os subdomínios.
 2. **G3 — estados de erro/carregamento:** criar estados acessíveis para erro global, erro de rota, 404 e carregamento, respeitando os contratos do App Router e mantendo ações de recuperação simples.
-3. **G4 — SEO/compartilhamento:** adicionar robots, sitemap, manifest/ícone e metadados Open Graph para páginas públicas de profissionais. O sitemap deve usar origem canônica de produção e incluir apenas perfis públicos/ativos. **Deploy Previews e Branch Deploys devem receber `noindex`**; não permitir que URLs de preview entrem no sitemap ou sejam indexadas.
-4. **G6 — higiene do repositório:** adicionar/ajustar `SECURITY.md`, `CODEOWNERS`, Dependabot e templates de issue/PR. Confirmar os responsáveis reais antes de preencher CODEOWNERS; não inventar logins.
+3. **G4 — SEO/compartilhamento:** adicionar robots, sitemap, manifest/ícone e metadados Open Graph para páginas públicas de profissionais. O sitemap desta etapa lista somente páginas institucionais estáveis. Perfis públicos/ativos ficam fora até existir consulta pública paginada/cacheada; Deploy Previews e Branch Deploys não entram no sitemap. **Deploy Previews e Branch Deploys devem receber `noindex`**; não permitir que URLs de preview entrem no sitemap ou sejam indexadas.
+4. **G6 — higiene do repositório:** adicionar/ajustar `SECURITY.md`, `CODEOWNERS`, Dependabot e templates de issue/PR. O CODEOWNERS desta etapa usa `@deividjmoura`, proprietário verificado do repositório.
 
 ### Correções obrigatórias identificadas na revisão
 
@@ -200,3 +200,29 @@ O responsável concordou com a direção técnica dos itens abaixo. O próximo a
 - [ ] Registrar resultados reais e links dos checks no SHA exato. Se algum comando não puder ser executado, declarar explicitamente o bloqueio; não inferir sucesso.
 - [ ] Atualizar `CHANGELOG.md` em `[Unreleased]` e abrir PR para revisão. Não mergear se qualquer check obrigatório estiver vermelho.
 - [ ] Deixar G2/G5/G7/D9/D12 e verificações manuais listados como pendentes, com próximo passo e dependência.
+
+
+## 10. Execução do hardening G1/G3/G4/G6 — implementação em PR
+
+Escopo implementado nesta branch, derivado da revisão de `agon-agent_1-63ac6801.zip`; a `main` não foi alterada diretamente.
+
+- **G1:** CSP em Report-Only, HSTS apenas em produção sem includeSubDomains/preload, X-Frame-Options, nosniff, Referrer-Policy, Permissions-Policy e COOP compatível com popups OAuth. Testes adicionados.
+- **G3:** error boundary de rota, global error boundary, 404 com noindex e loading global. Logs registram apenas digest, não mensagem bruta potencialmente sensível.
+- **G4:** canonical, Open Graph e Twitter Card para perfis; robots, sitemap institucional, manifest e favicon. Deploy Previews recebem Disallow: /, sitemap vazio e perfis noindex. Perfis dinâmicos ficam fora do sitemap até haver fonte pública paginada/cacheada.
+- **G6:** CODEOWNERS com proprietário verificado (@deividjmoura), SECURITY.md, templates de PR/issue e Dependabot para npm e GitHub Actions.
+
+### Pendências para outros agentes / responsável
+- **G2/D9:** rate limiting, proteção contra abuso, uptime e alertas externos; requer decisão de camada/provedor.
+- **G5/D13:** lockfile do Next.js, npm ci e cache CI. O lockfile no ZIP é da apresentação Vite e não deve ser copiado.
+- **G7/D1:** Playwright/axe e E2E; requer backend e ambiente seguro.
+- **G8:** medições reais de Lighthouse, teclado e leitor de tela.
+- **G9:** cobertura Vitest não configurada nesta PR.
+- **G10:** testes de componentes com DOM/jsdom/happy-dom.
+- **G11:** observabilidade externa e alertas.
+- **G12:** auditoria de isolamento/RLS do painel.
+- **G13:** validação do telefone/WhatsApp não foi transplantada.
+- **G18:** índice documental e reorganização de handoffs não incluídos.
+- **D12:** proteção da branch main continua desativada; não alterada.
+- **Validação operacional:** revisar CSP Report-Only no Deploy Preview, confirmar cabeçalhos na Netlify e fazer revisão visual 390×844/1440×900. Nenhum serviço externo foi alterado.
+
+**Estado:** implementação submetida em PR separada; integrar somente após CI verde no SHA exato e revisão do diff. Esta PR não atesta prontidão para produção.
