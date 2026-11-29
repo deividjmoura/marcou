@@ -115,8 +115,13 @@ autorização explícita do responsável.
 
 - `npm run audit` (`scripts/quality-audit.mjs`) varre arquivos rastreados para
   padrões de segredos/JWTs, exige guarda de configuração (`isSupabaseConfigured`)
-  em páginas/rotas/ações e garante uso de `@supabase/ssr` (PKCE), com exceção
-  restrita e verificada apenas para `src/app/api/cron/route.ts`.
+  em páginas/rotas/ações e garante uso de `@supabase/ssr` (PKCE). As exceções de
+  cliente `service_role` são uma allowlist explícita (`SERVICE_ROLE_EXCEPTIONS`)
+  com apenas `src/app/api/cron/route.ts` e `src/server/rate-limit.ts`; cada
+  entrada só é aceita com `import "server-only"`, leitura de
+  `NEXT_PUBLIC_SUPABASE_URL`/`SUPABASE_SERVICE_ROLE_KEY` e a guarda exata que
+  trata a ausência delas. Qualquer outro arquivo que importe
+  `@supabase/supabase-js` falha o gate.
 - `.gitignore` ignora `.env` e `.env.*` (mantendo `.env.example`).
 - Caso qualquer credencial seja exposta em logs, chat ou histórico Git: **não**
   republicar o valor; rotacionar imediatamente no provedor e atualizar os secrets.

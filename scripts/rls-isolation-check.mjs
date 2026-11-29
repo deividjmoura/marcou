@@ -226,12 +226,6 @@ async function expectWriteBlocked(name, client, sql, params = []) {
   );
 }
 
-async function expectWriteAllowed(name, client, sql, params = []) {
-  const outcome = await attempt(client, sql, params);
-  check(name, outcome.ok && outcome.rowCount > 0, outcome.error ?? "nenhuma linha afetada");
-  return outcome.rows;
-}
-
 try {
   // ------------------------------------------------------------------ catálogo
   console.log("\n[catálogo: RLS e políticas]");
@@ -522,7 +516,6 @@ try {
   ).rows[0].id;
 
   const ownerAClient = await asUser(ownerA);
-  const ownerBClient = await asUser(ownerB);
   const hiddenClient = await asUser(ownerHidden);
   const customerAClient = await asUser(customerA);
   const customerBClient = await asUser(customerB);

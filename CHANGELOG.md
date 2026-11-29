@@ -24,6 +24,7 @@ Toda Pull Request com mudanças relevantes deve atualizar a seção `## [Unrelea
 - Cobertura de testes (G9): `@vitest/coverage-v8` com `npm run test:coverage`, relatórios `text-summary`/`json-summary` e pisos em `vitest.config.ts` (linhas 58, statements 55, funções 52, branches 45) executados na CI.
 - `GET /api/cron` agora também executa a poda de janelas de rate limiting e responde `jobs.rateLimitBuckets`, sem derrubar o job principal quando a poda falha.
 - `docs/TESTE-REAL-PRODUCAO.md` passa a listar 27 migrations (incluindo as duas novas) na ordem de aplicação.
+- `npm run audit` passa a exigir uma allowlist explícita e verificada para clientes `service_role` (cron e rate limiting), mantendo o gate de PKCE para todo o restante do código.
 
 ### Segurança
 
