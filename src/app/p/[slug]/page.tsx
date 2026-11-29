@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
-import { getPublicProvider, listActiveServices } from "@/server/bookings";
+import { listActiveServices } from "@/server/bookings";
+import { getPublicProvider } from "@/server/public-provider";
 import { BookingWidget } from "./booking-widget";
 import { isSupabaseConfigured } from "@/lib/env";
 import { SupabaseConfigWarning } from "@/components/supabase-config-warning";
