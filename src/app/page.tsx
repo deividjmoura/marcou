@@ -10,6 +10,7 @@ export default function Home() {
       <nav className="topbar" aria-label="Navegação principal">
         <Link className="brand brand-logo" href="/" aria-label="Marcou, início"><img src="/branding/marcou-logo.svg" alt="Marcou." /></Link>
         <div className="topbar-actions">
+          <Link href="/social">Descobrir</Link>
           <Link href="/login">Entrar</Link>
           <Link href="/cadastro" className="btn btn-small">Criar conta</Link>
         </div>

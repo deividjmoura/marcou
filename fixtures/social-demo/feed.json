@@ -1,0 +1,339 @@
+{
+  "version": 1,
+  "notice": "Conteúdo demonstrativo do Marcou. Pessoas, serviços e imagens são fictícios e não representam clientes reais.",
+  "authors": [
+    {
+      "slug": "rafael-barbearia",
+      "displayName": "Rafael Barbearia",
+      "category": {
+        "slug": "barbearia",
+        "label": "Barbearia"
+      },
+      "headline": "Cortes clássicos com acabamento moderno",
+      "city": "Itajaí, SC",
+      "avatarUrl": null,
+      "providerSlug": null
+    },
+    {
+      "slug": "bianca-nail",
+      "displayName": "Bianca Nail Studio",
+      "category": {
+        "slug": "nail-design",
+        "label": "Nail design"
+      },
+      "headline": "Alongamentos naturais, sem pressa",
+      "city": "Itajaí, SC",
+      "avatarUrl": null,
+      "providerSlug": null
+    },
+    {
+      "slug": "helena-luz",
+      "displayName": "Helena Luz Fotografia",
+      "category": {
+        "slug": "fotografia",
+        "label": "Fotografia"
+      },
+      "headline": "Ensaios com luz natural",
+      "city": "Balneário Camboriú, SC",
+      "avatarUrl": null,
+      "providerSlug": null
+    },
+    {
+      "slug": "oficina-tiago",
+      "displayName": "Oficina do Tiago",
+      "category": {
+        "slug": "automotivo",
+        "label": "Automotivo"
+      },
+      "headline": "Revisão honesta, sem surpresa na conta",
+      "city": "Itajaí, SC",
+      "avatarUrl": null,
+      "providerSlug": null
+    },
+    {
+      "slug": "camila-move",
+      "displayName": "Camila Move",
+      "category": {
+        "slug": "fitness",
+        "label": "Personal trainer"
+      },
+      "headline": "Treino que cabe na sua rotina",
+      "city": "Itajaí, SC",
+      "avatarUrl": null,
+      "providerSlug": null
+    },
+    {
+      "slug": "estudio-iris",
+      "displayName": "Estúdio Íris",
+      "category": {
+        "slug": "design",
+        "label": "Design"
+      },
+      "headline": "Identidade visual com repertório",
+      "city": "Florianópolis, SC",
+      "avatarUrl": null,
+      "providerSlug": null
+    },
+    {
+      "slug": "lumi-estetica",
+      "displayName": "Lumi Estética",
+      "category": {
+        "slug": "estetica",
+        "label": "Estética"
+      },
+      "headline": "Pele tratada com calma e constância",
+      "city": "Itajaí, SC",
+      "avatarUrl": null,
+      "providerSlug": null
+    },
+    {
+      "slug": "doce-ponto",
+      "displayName": "Doce Ponto",
+      "category": {
+        "slug": "confeitaria",
+        "label": "Confeitaria"
+      },
+      "headline": "Bolos autorais para datas pequenas",
+      "city": "Itajaí, SC",
+      "avatarUrl": null,
+      "providerSlug": null
+    }
+  ],
+  "posts": [
+    {
+      "id": "demo_post_corte_01",
+      "kind": "result",
+      "authorSlug": "rafael-barbearia",
+      "caption": "Fade baixo, topo com textura e acabamento na navalha. O cliente pediu algo discreto para a semana de trabalho — o segredo foi respeitar o formato do rosto e não exagerar no volume.",
+      "createdAt": "2026-11-29T11:40:00.000Z",
+      "media": [
+        {
+          "url": "/social/demo-media/barber-corte.jpg",
+          "alt": "Detalhe do acabamento de um corte masculino com degradê baixo na nuca, em barbearia iluminada por luz natural",
+          "aspect": "portrait",
+          "width": 928,
+          "height": 1152
+        }
+      ],
+      "service": {
+        "id": null,
+        "name": "Corte + barba",
+        "durationMinutes": 45,
+        "bookableProviderSlug": null
+      },
+      "metrics": {
+        "likes": 38,
+        "comments": 4
+      },
+      "featured": true
+    },
+    {
+      "id": "demo_post_unhas_01",
+      "kind": "result",
+      "authorSlug": "bianca-nail",
+      "caption": "Nude rosé com brilho natural, cutícula respeitada e formato amendoado curto. Alongamento em gel feito em duas etapas para não forçar a unha natural.",
+      "createdAt": "2026-11-29T09:05:00.000Z",
+      "media": [
+        {
+          "url": "/social/demo-media/nails-natural.jpg",
+          "alt": "Mãos com manicure nude rosé sobre linho bege, com anel fino e luz natural",
+          "aspect": "square",
+          "width": 1024,
+          "height": 1024
+        }
+      ],
+      "service": {
+        "id": null,
+        "name": "Alongamento em gel",
+        "durationMinutes": 120,
+        "bookableProviderSlug": null
+      },
+      "metrics": {
+        "likes": 51,
+        "comments": 7
+      },
+      "featured": false
+    },
+    {
+      "id": "demo_post_mecanica_01",
+      "kind": "before_after",
+      "authorSlug": "oficina-tiago",
+      "caption": "Revisão de 60 mil km neste motor 1.0. Antes: mangueiras ressecadas e óleo fora do prazo. Depois: troca de correia, filtros e limpeza do corpo de borboleta. Mesmo ângulo, mesma luz.",
+      "createdAt": "2026-11-28T18:20:00.000Z",
+      "media": [],
+      "beforeAfter": {
+        "before": {
+          "url": "/social/demo-media/mecanica-antes.jpg",
+          "alt": "Cofre do motor antes da revisão, com peças empoeiradas e mangueiras ressecadas",
+          "aspect": "square",
+          "width": 1024,
+          "height": 1024
+        },
+        "after": {
+          "url": "/social/demo-media/mecanica-depois.jpg",
+          "alt": "O mesmo cofre do motor depois da revisão, com peças limpas e mangueiras novas",
+          "aspect": "square",
+          "width": 1024,
+          "height": 1024
+        }
+      },
+      "service": {
+        "id": null,
+        "name": "Revisão completa",
+        "durationMinutes": 180,
+        "bookableProviderSlug": null
+      },
+      "metrics": {
+        "likes": 24,
+        "comments": 9
+      },
+      "featured": false
+    },
+    {
+      "id": "demo_post_ensaio_01",
+      "kind": "portfolio",
+      "authorSlug": "helena-luz",
+      "caption": "Ensaio de fim de tarde na praia, sem flash e sem direção rígida. Deixei a luz trabalhar e pedi só uma coisa: continuar andando. O resultado é o que acontece entre uma pose e outra.",
+      "createdAt": "2026-11-28T10:10:00.000Z",
+      "media": [
+        {
+          "url": "/social/demo-media/fotografia-ensaio.jpg",
+          "alt": "Modelo com vestido claro em campo aberto durante ensaio fotográfico na luz dourada do fim da tarde",
+          "aspect": "portrait",
+          "width": 928,
+          "height": 1152
+        }
+      ],
+      "service": {
+        "id": null,
+        "name": "Ensaio individual",
+        "durationMinutes": 90,
+        "bookableProviderSlug": null
+      },
+      "metrics": {
+        "likes": 67,
+        "comments": 6
+      },
+      "featured": false
+    },
+    {
+      "id": "demo_post_marca_01",
+      "kind": "portfolio",
+      "authorSlug": "estudio-iris",
+      "caption": "Identidade para uma marca de cerâmica autoral: papel texturizado, selo em cera e uma paleta que conversa com o barro. Nada de logo gigante — a marca aparece no detalhe.",
+      "createdAt": "2026-11-27T16:45:00.000Z",
+      "media": [
+        {
+          "url": "/social/demo-media/design-identidade.jpg",
+          "alt": "Composição vista de cima com cartões de papel texturizado, selo de cera rosé e amostras de tecido sobre superfície bege",
+          "aspect": "landscape",
+          "width": 1312,
+          "height": 816
+        }
+      ],
+      "service": {
+        "id": null,
+        "name": "Projeto de identidade visual",
+        "durationMinutes": null,
+        "bookableProviderSlug": null
+      },
+      "metrics": {
+        "likes": 45,
+        "comments": 3
+      },
+      "featured": false
+    },
+    {
+      "id": "demo_post_estetica_01",
+      "kind": "result",
+      "authorSlug": "lumi-estetica",
+      "caption": "Resultado de três sessões de limpeza de pele com hidratação guiada. Sem prometer pele nova em um dia: o protocolo foi ajustado a cada semana, respeitando a barreira cutânea.",
+      "createdAt": "2026-11-26T19:30:00.000Z",
+      "media": [
+        {
+          "url": "/social/demo-media/estetica-pele.jpg",
+          "alt": "Close no rosto de uma mulher com pele hidratada e iluminada após tratamento facial",
+          "aspect": "portrait",
+          "width": 928,
+          "height": 1152
+        }
+      ],
+      "service": {
+        "id": null,
+        "name": "Limpeza de pele profunda",
+        "durationMinutes": 75,
+        "bookableProviderSlug": null
+      },
+      "metrics": {
+        "likes": 72,
+        "comments": 11
+      },
+      "featured": false
+    },
+    {
+      "id": "demo_post_bolo_01",
+      "kind": "product",
+      "authorSlug": "doce-ponto",
+      "caption": "Bolo de assinatura da semana: massa de baunilha, creme de mascarpone e framboesas frescas. Feito em camadas finas para não ficar pesado depois do almoço.",
+      "createdAt": "2026-11-25T13:15:00.000Z",
+      "media": [
+        {
+          "url": "/social/demo-media/confeitaria-bolo.jpg",
+          "alt": "Bolo em camadas com creme liso e framboesas frescas sobre suporte de cerâmica",
+          "aspect": "square",
+          "width": 1024,
+          "height": 1024
+        }
+      ],
+      "service": null,
+      "productName": "Bolo de assinatura",
+      "metrics": {
+        "likes": 88,
+        "comments": 14
+      },
+      "featured": false
+    },
+    {
+      "id": "demo_post_treino_01",
+      "kind": "tip",
+      "authorSlug": "camila-move",
+      "caption": "Dica para quem treina em casa sem equipamento: em vez de contar repetições, conte segundos sob tensão. Trinta segundos de agachamento com descida lenta rendem mais do que vinte repetições rápidas. Qualidade antes de quantidade.",
+      "createdAt": "2026-11-24T08:00:00.000Z",
+      "media": [],
+      "service": null,
+      "metrics": {
+        "likes": 33,
+        "comments": 5
+      },
+      "featured": false
+    },
+    {
+      "id": "demo_post_agenda_01",
+      "kind": "news",
+      "authorSlug": "rafael-barbearia",
+      "caption": "Agenda de dezembro aberta. Vou reservar as terças para atendimentos mais longos e manter quinta e sexta para encaixes rápidos. Se você já é cliente, fale comigo antes que os horários de fim de tarde acabem.",
+      "createdAt": "2026-11-21T17:20:00.000Z",
+      "media": [],
+      "service": null,
+      "metrics": {
+        "likes": 19,
+        "comments": 2
+      },
+      "featured": false
+    },
+    {
+      "id": "demo_post_dica_02",
+      "kind": "tip",
+      "authorSlug": "lumi-estetica",
+      "caption": "Não precisa de dez produtos para começar uma rotina de pele. Limpeza suave, hidratante adequado ao seu tipo de pele e protetor solar pela manhã resolvem a maior parte dos casos. O resto é ajuste fino, e ajuste fino se faz com avaliação.",
+      "createdAt": "2026-11-19T12:40:00.000Z",
+      "media": [],
+      "service": null,
+      "metrics": {
+        "likes": 41,
+        "comments": 8
+      },
+      "featured": false
+    }
+  ]
+}

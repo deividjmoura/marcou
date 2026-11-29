@@ -109,6 +109,24 @@ export default async function InicioPage({
         </article>
 
         <article className="identity-mode-card">
+          <span className="eyebrow">DESCOBRIR</span>
+          <h2>Profissionais perto de você</h2>
+          <p className="muted">
+            Trabalhos, novidades e serviços publicados por quem atende no Marcou.
+          </p>
+          <div className="item-actions">
+            <Link href="/social" className="btn">
+              Ver publicações
+            </Link>
+            {provider ? (
+              <Link href="/social/novo" className="btn btn-ghost">
+                Publicar trabalho
+              </Link>
+            ) : null}
+          </div>
+        </article>
+
+        <article className="identity-mode-card">
           <span className="eyebrow">PARA SEU NEGÓCIO</span>
           <h2>{provider ? provider.display_name : "Área profissional"}</h2>
           <p className="muted">

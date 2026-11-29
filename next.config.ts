@@ -8,6 +8,16 @@ const PRIVATE_CACHE_HEADERS = [
 ];
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Apenas o servidor de desenvolvimento usa esta lista: o preview do ambiente
+  // roda o Next atrás de um proxy (host `*.e2b.app`) e, sem isso, os assets do
+  // cliente são bloqueados por cross-origin. Não afeta produção.
+  allowedDevOrigins: ["*.e2b.app", "localhost", "127.0.0.1"],
+  // As fixtures da demonstração social são lidas do disco em tempo de execução
+  // (nunca importadas pelo bundle). O tracing garante que elas existam na função
+  // do Deploy Preview; com o gate fechado a rota responde 404 e nada é servido.
+  outputFileTracingIncludes: {
+    "/social/**": ["./fixtures/social-demo/**"],
+  },
   async headers() {
     const security = [{ source: "/:path*", headers: getSecurityHeaders() }];
     const privateCache = PRIVATE_ROUTE_PREFIXES.flatMap((prefix) => [

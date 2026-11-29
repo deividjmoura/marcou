@@ -74,7 +74,7 @@ O build de produção precisa provar ausência de um marcador textual exclusivo 
 
 **Antes de implementar:** feed funcional (#90–#95) deve estar integrado; o responsável decide se deseja habilitar a demo em Deploy Previews.
 
-**Ativação controlada:** configurar `MARCOU_DEMO_FEED_ENABLED=true) apenas para o contexto Deploy Preview na Netlify; manter ausente/false em produção, branch deploy e demais contextos. Validar um Deploy Preview de PR e executar o teste negativo de produção.
+**Ativação controlada:** configurar `MARCOU_DEMO_FEED_ENABLED=true` apenas para o contexto Deploy Preview na Netlify; manter ausente/false em produção, branch deploy e demais contextos. Validar um Deploy Preview de PR e executar o teste negativo de produção.
 
 **Desativação:** definir a flag como false/ausente, remover assets e fixtures, limpar output/cache de build e confirmar que o build de produção não contém o marcador. Não há limpeza de banco porque a demo nunca deve gravar dados.
 
@@ -84,3 +84,30 @@ O build de produção precisa provar ausência de um marcador textual exclusivo 
 - Não criar fixtures nem rota de demo nesta etapa.
 - Não alterar Netlify, variáveis, Supabase, Auth, banco, Storage ou produção.
 - Não incluir dados reais de clientes/prestadores nem usar contas reais para simular interação.
+
+## 8. Adendo — implementação da camada de experiência (2026-11-29)
+
+A UI do feed foi implementada antes do schema definitivo, com o mesmo objetivo de
+segurança deste ADR e uma diferença de mecanismo, registrada aqui:
+
+- **Gate:** `demoDecision()` (`src/lib/social/demo-gate.ts`) é fail-closed. Abre com
+  `MARCOU_DEMO_FEED_ENABLED=true` e exige `CONTEXT=deploy-preview` **e**
+  `PULL_REQUEST=true` fora do ambiente local. O modo local exige ainda
+  `MARCOU_DEMO_FEED_LOCAL=true` — nunca é ligado por engano em `next start` de
+  produção.
+- **Ausência no bundle:** em vez de geração condicional em tempo de build, o
+  fixture é lido do disco em tempo de execução (`readFixture()`), nunca importado
+  pelo grafo de módulos. Verificado nesta rodada: `grep -rl` pelos identificadores
+  `demo_*` e pelo literal "Conteúdo demonstrativo do Marcou" em `.next/static` e
+  `.next/server` não encontrou ocorrências.
+- **Mídia:** servida por `GET /social/demo-media/[file]`, com nome validado por
+  regex, 404 quando o gate está fechado e `X-Content-Type-Options: nosniff`.
+- **Indexação:** todas as rotas do segmento respondem `robots: noindex, nofollow`;
+  nada entra no `sitemap.xml`.
+- **Teste negativo executado:** `npm run build` + `next start` sem flags → todas as
+  rotas exibem "EM PREPARAÇÃO" e a mídia demo responde 404.
+
+O que continua valendo do ADR original: sem escrita, sem Supabase, sem Storage,
+sem alteração de Netlify e desligamento por flag. Quando o schema real entrar
+(`docs/PROPOSTA-SCHEMA-SOCIAL.md`), este caminho de demo permanece confinado ao
+preview e pode ser removido sem tocar no feed real.

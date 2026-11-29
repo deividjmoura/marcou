@@ -227,7 +227,7 @@ a { color: inherit; text-decoration: none; }
 .account-mode-options button { min-height: 40px; padding: 8px 15px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
 .account-mode-options button:hover { color: var(--ink); }
 .account-mode-options button.is-active { background: var(--ink); color: var(--paper); }
-.identity-mode-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; padding-bottom: 54px; }
+.identity-mode-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; padding-bottom: 54px; }
 .identity-mode-card { min-width: 0; padding: 25px; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); }
 .identity-mode-card h2 { margin: 10px 0 8px; font-family: Georgia, "Times New Roman", serif; font-size: 25px; font-weight: 500; letter-spacing: -.6px; }
 .identity-mode-card p { min-height: 42px; margin: 0 0 20px; font-size: 13px; line-height: 1.65; }
