@@ -87,6 +87,8 @@
 | [`REVISAO-ARQUITETURA-SOCIAL.md`](REVISAO-ARQUITETURA-SOCIAL.md) | Revisão crítica da arquitetura. |
 | [`ROADMAP-MARCOU-SOCIAL.md`](ROADMAP-MARCOU-SOCIAL.md) | Roadmap por fases. |
 | [`PROMPT-AGENTE-MARCOU-SOCIAL.md`](PROMPT-AGENTE-MARCOU-SOCIAL.md) | Briefing para agentes do social. |
+| [`SOCIAL-EXPERIENCIA.md`](SOCIAL-EXPERIENCIA.md) | Entrega da experiência navegável (feed, perfil, detalhe, compositor) e o que é demo. |
+| [`PROPOSTA-SCHEMA-SOCIAL.md`](PROPOSTA-SCHEMA-SOCIAL.md) | Proposta de schema de publicações/mídia (não aplicada; aguarda decisão). |
 
 ## Legal e privacidade
 
