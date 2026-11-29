@@ -289,18 +289,28 @@ Rotas para revisão visual: `/social`, `/social?filtro=recentes`,
 | Gate | Comando | Resultado |
 | --- | --- | --- |
 | Tipos | `npm run typecheck` | 0 erros |
-| Lint | `npm run lint` | 0 erros |
+| Lint | `npm run lint` | 0 erros, 8 avisos pré-existentes (`no-img-element`) |
 | Testes | `npm run test` | 65 arquivos / 566 testes |
-| Cobertura | `npm run test:coverage` | ver seção 9.1 |
+| Cobertura | `npm run test:coverage` | 57,03% statements · 46,42% branches · 52,65% functions · 59,46% lines (pisos 55/45/52/58) |
 | Build | `npm run build` | sucesso; `/social/**` dinâmico |
 | Auditoria | `npm run audit` | executada **após** `git add` |
-| Changelog | `npm run check:changelog` | ver seção 9.1 |
+| Changelog | `npm run check:changelog -- --base origin/main` | ok, 33 arquivos relevantes |
 | Banco | `npm run test:db` | não executado nesta rodada (nenhuma migration nova) |
 
-### 9.1 Números finais
+### 9.1 Evidências
 
-Preenchidos na seção de evidências do PR (SHA, cobertura e saída literal dos
-comandos). Nenhum gate foi desligado, afrouxado ou ignorado.
+- Commit: `f120924bbc0286b60e36eb300b2363456633ab09` (base `b6606fd`), PR #190.
+- Testes: 65 arquivos / 566 testes (base antes desta rodada: 57/513; +8 arquivos,
+  +53 testes).
+- Cobertura: 57,03% statements, 46,42% branches, 52,65% functions, 59,46% lines —
+  todas acima dos pisos atuais (55/45/52/58), sem afrouxar configuração.
+- Teste negativo de produção: `npm run build` + `next start` sem flags →
+  `/social`, `/social/post/demo_post_corte_01`, `/social/p/rafael-barbearia` e
+  `/social/novo` respondem 200 com o texto "EM PREPARAÇÃO"; a mídia demo responde 404.
+- Varredura de artefato: nenhuma ocorrência de identificadores do fixture em
+  `.next/static` ou `.next/server`.
+- `npm run test:db` não executado: nenhuma migration nesta rodada.
+- Nenhum gate foi desligado, afrouxado ou ignorado.
 
 ---
 
