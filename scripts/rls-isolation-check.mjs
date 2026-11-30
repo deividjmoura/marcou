@@ -71,6 +71,7 @@ const PERMISSIVE_SELECT_ALLOWLIST = ["legal_documents"];
 const ANON_EXECUTE_ALLOWLIST = [
   "get_provider_schedule",
   "get_public_provider_discovery",
+  "get_public_social_feed",
   "is_public_feature_enabled",
 ].sort();
 
