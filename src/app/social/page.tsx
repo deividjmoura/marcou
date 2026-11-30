@@ -122,7 +122,7 @@ export default async function SocialFeedPage({
           <FeedFilters filter={filter} category={activeCategory} categories={result.categories} />
 
           {isEmpty ? (
-            <section className={styles.emptyState}>
+            <section className={styles.emptyState} aria-live="polite">
               <h2 className={styles.emptyTitle}>Nada publicado por aqui ainda</h2>
               <p className={styles.emptyLead}>
                 {activeCategory

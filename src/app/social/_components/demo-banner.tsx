@@ -7,7 +7,7 @@ import { DemoTag } from "./atoms";
  */
 export function DemoBanner({ notice, mode }: { notice?: string; mode: "deploy-preview" | "local" }) {
   return (
-    <aside className={styles.demoBanner} aria-label="Aviso de demonstração">
+    <aside className={styles.demoBanner} role="status" aria-label="Aviso de demonstração">
       <DemoTag />
       <span>
         {notice ??

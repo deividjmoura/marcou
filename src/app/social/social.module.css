@@ -196,7 +196,8 @@
   gap: 8px 12px;
   margin: 18px 0 0;
   padding: 12px 16px;
-  border: 1px dashed var(--ds-color-border-strong);
+  /* Sólida: no tema escuro o dashed some sobre fundo próximo. */
+  border: 1.5px solid var(--ds-color-warning-text);
   border-radius: var(--ds-radius-lg);
   background: var(--ds-color-warning-bg);
   color: var(--ds-color-warning-text);
@@ -320,23 +321,29 @@
   align-items: center;
   gap: 6px;
   flex: 0 0 auto;
-  min-height: 40px;
+  min-height: 44px;
   padding: 8px 16px;
-  border: 1px solid var(--ds-color-border);
+  border: 1.5px solid var(--ds-color-border-strong);
   border-radius: var(--ds-radius-pill);
   background: var(--ds-color-surface-default);
-  color: var(--ds-color-text-secondary);
+  color: var(--ds-color-text-primary);
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
+  transition: color 120ms ease, border-color 120ms ease, background 120ms ease;
 }
 
-.chip:hover { color: var(--ds-color-text-primary); border-color: var(--ds-color-border-strong); }
+.chip:hover {
+  color: var(--ds-color-text-primary);
+  border-color: var(--ds-color-text-primary);
+  background: var(--ds-color-surface-muted);
+}
 
 .chipActive {
   background: var(--ds-color-text-primary);
   border-color: var(--ds-color-text-primary);
   color: var(--ds-color-surface-default);
+  box-shadow: 0 0 0 1px var(--ds-color-surface-default);
 }
 
 .chipActive:hover { color: var(--ds-color-surface-default); }
@@ -628,7 +635,7 @@
   gap: 10px;
   justify-items: start;
   padding: 40px 24px;
-  border: 1px dashed var(--ds-color-border-strong);
+  border: 1.5px solid var(--ds-color-border-strong);
   border-radius: var(--ds-radius-lg);
   background: var(--ds-color-surface-default);
 }
