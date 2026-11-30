@@ -62,10 +62,10 @@
 .navLink {
   display: inline-flex;
   align-items: center;
-  min-height: 38px;
-  padding: 6px 14px;
+  min-height: 44px;
+  padding: 8px 16px;
   border-radius: var(--ds-radius-pill);
-  color: var(--ds-color-text-secondary);
+  color: var(--ds-color-text-primary);
   font-size: 13px;
   font-weight: 700;
   white-space: nowrap;
@@ -565,9 +565,9 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  min-height: 40px;
-  padding: 8px 13px;
-  border: 1px solid var(--ds-color-border);
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1.5px solid var(--ds-color-border-strong);
   border-radius: var(--ds-radius-pill);
   background: transparent;
   color: var(--ds-color-text-primary);
