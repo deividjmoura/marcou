@@ -834,6 +834,145 @@ try {
     markedNotification?.read_at != null,
   );
 
+  // --- Fundação social_posts / social_post_media ---
+  const postsCatalog = (
+    await db.query(`
+      select c.relname, c.relrowsecurity
+        from pg_class c
+        join pg_namespace n on n.oid = c.relnamespace
+       where n.nspname = 'public'
+         and c.relname in ('social_posts', 'social_post_media')
+       order by 1`)
+  ).rows;
+  check(
+    "catálogo: social_posts e social_post_media com RLS",
+    postsCatalog.length === 2 && postsCatalog.every((r) => r.relrowsecurity === true),
+    JSON.stringify(postsCatalog),
+  );
+
+  const feedFn = (
+    await db.query(`
+      select p.prosecdef as definer, p.proconfig as config
+        from pg_proc p
+        join pg_namespace n on n.oid = p.pronamespace
+       where n.nspname = 'public' and p.proname = 'get_public_social_feed'`)
+  ).rows[0];
+  check(
+    "get_public_social_feed é security definer com search_path",
+    Boolean(feedFn?.definer) &&
+      Array.isArray(feedFn?.config) &&
+      feedFn.config.some((c) => String(c).includes("search_path")),
+    JSON.stringify(feedFn),
+  );
+
+  let anonSelectDenied = false;
+  try {
+    await anonClient.query(`select count(*) from public.social_posts`);
+  } catch (error) {
+    anonSelectDenied = /permission denied/i.test(String(error?.message ?? error));
+  }
+  check("anon não tem SELECT direto em social_posts", anonSelectDenied);
+
+  const draft = (
+    await ownerAClient.query(
+      `insert into public.social_posts (provider_id, kind, caption, status)
+       values ($1, 'result', 'Rascunho de demonstração do prestador A', 'draft')
+       returning id, status`,
+      [providerA],
+    )
+  ).rows[0];
+  check("prestador A cria rascunho próprio", draft?.status === "draft");
+
+  const foreign = await ownerBClient.query(
+    `select id from public.social_posts where id = $1`,
+    [draft.id],
+  );
+  check("prestador B não enxerga rascunho de A", foreign.rows.length === 0);
+
+  const published = (
+    await ownerAClient.query(
+      `insert into public.social_posts (
+         provider_id, kind, caption, status, published_at, category_slug
+       ) values (
+         $1, 'result', 'Publicação visível no feed social público',
+         'published', now(), 'cabelo'
+       ) returning id`,
+      [providerA],
+    )
+  ).rows[0];
+  await ownerAClient.query(
+    `insert into public.social_post_media (
+       post_id, position, storage_path, role, aspect, alt_text
+     ) values ($1, 0, $2, 'single', 'portrait', 'Corte finalizado em tom natural')`,
+    [published.id, `social/${providerA}/${published.id}/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee.jpg`],
+  );
+
+  const page = (await anonClient.query(
+    `select public.get_public_social_feed(null, null, 12) as page`,
+  )).rows[0].page;
+  check(
+    "RPC pública devolve post publicado sem storage_path",
+    Array.isArray(page?.items) &&
+      page.items.some((it) => it.id === published.id) &&
+      page.items.every((it) => Array.isArray(it.media) && it.media.every((m) => m.storage_path === undefined)),
+    JSON.stringify(page)?.slice(0, 300),
+  );
+
+  const badCursor = (await anonClient.query(
+    `select public.get_public_social_feed('00000000-0000-4000-8000-000000000099'::uuid, null, 5) as page`,
+  )).rows[0].page;
+  check(
+    "cursor inválido na RPC cai no topo",
+    Array.isArray(badCursor?.items) && badCursor.items.some((it) => it.id === published.id),
+  );
+
+  await expectError(
+    "published exige published_at",
+    () => ownerAClient.query(
+      `insert into public.social_posts (provider_id, kind, caption, status)
+       values ($1, 'tip', 'Dica sem data de publicação válida xx', 'published')`,
+      [providerA],
+    ),
+    "social_posts_published_needs_date",
+  );
+
+  const ba = (
+    await ownerAClient.query(
+      `insert into public.social_posts (
+         provider_id, kind, caption, status, published_at
+       ) values ($1, 'before_after', 'Antes e depois de restauração completa', 'published', now())
+       returning id`,
+      [providerA],
+    )
+  ).rows[0];
+  await ownerAClient.query(
+    `insert into public.social_post_media (
+       post_id, position, storage_path, role, aspect, alt_text
+     ) values ($1, 0, $2, 'before', 'landscape', 'Estado anterior do serviço realizado')`,
+    [ba.id, `social/${providerA}/${ba.id}/bbbbbbbb-cccc-4ddd-8eee-ffffffffffff.jpg`],
+  );
+  await expectError(
+    "antes-e-depois incompleto é rejeitado",
+    () => ownerAClient.query(
+      `insert into public.social_post_media (
+         post_id, position, storage_path, role, aspect, alt_text
+       ) values ($1, 1, $2, 'single', 'landscape', 'Papel single quebra o par antes-depois')`,
+      [ba.id, `social/${providerA}/${ba.id}/cccccccc-dddd-4eee-8fff-000000000000.jpg`],
+    ),
+    "antes-e-depois exige exatamente 2",
+  );
+  await ownerAClient.query(
+    `insert into public.social_post_media (
+       post_id, position, storage_path, role, aspect, alt_text
+     ) values ($1, 1, $2, 'after', 'landscape', 'Resultado final após o serviço')`,
+    [ba.id, `social/${providerA}/${ba.id}/dddddddd-eeee-4fff-8000-111111111111.jpg`],
+  );
+  const baCount = (await ownerAClient.query(
+    `select count(*)::int as n from public.social_post_media where post_id = $1`,
+    [ba.id],
+  )).rows[0].n;
+  check("antes-e-depois com 2 mídias é aceito", baCount === 2);
+
   const publicProvider = await anonClient.query(
     `select id from public.providers where slug = 'social-prov-a'`,
   );
