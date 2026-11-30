@@ -96,7 +96,14 @@ begin
     raise exception 'social_post_media: no máximo uma mídia por papel';
   end if;
 
-  if (befores + afters) > 0 and (befores <> 1 or afters <> 1) then
+  -- Par completo deve ser exatamente 2 (sem single junto). Estado incompleto
+  -- (só before ou só after) é permitido durante a montagem do post.
+  if befores = 1 and afters = 1 and total <> 2 then
+    raise exception 'social_post_media: antes-e-depois exige exatamente 2 mídias';
+  end if;
+
+  if (befores = 1 and afters = 0 and total > 1)
+     or (afters = 1 and befores = 0 and total > 1) then
     raise exception 'social_post_media: antes-e-depois exige exatamente 2 mídias';
   end if;
 
