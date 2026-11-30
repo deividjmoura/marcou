@@ -14,28 +14,34 @@ import {
   readDemoFeedEnvironment,
   type DemoFeedDecision,
 } from "@/lib/social/demo-gate";
+import {
+  evaluateSocialBackend,
+  readSocialBackendEnvironment,
+} from "@/lib/social/backend-gate";
+import { isSupabaseConfigured } from "@/lib/env";
 import type {
   SocialAuthor,
   SocialFeedCategory,
   SocialFeedPage,
   SocialPost,
+  SocialPostKind,
+  SocialMediaAspect,
 } from "@/lib/social/types";
 
 /**
  * Fonte de dados da experiência social.
  *
- * **Estado real do backend:** o schema social (#90–#95) ainda não existe no
- * banco. Não simulamos persistência: quando a demonstração está desligada, a
- * interface responde `unavailable` e explica que a área está em preparação.
+ * **Backend real (opcional):** quando `MARCOU_SOCIAL_BACKEND_ENABLED=true`, tenta
+ * a RPC `get_public_social_feed` via Supabase (projeção mínima, sem telefone,
+ * e-mail, `storage_path` ou dado de terceiro). Falhas de configuração, rede ou
+ * RPC devolvem `unavailable` sem vazar exceção — fail-closed.
  *
- * **Demonstração:** conteúdo fictício em `fixtures/social-demo/feed.json`,
- * lido do disco em tempo de execução (nunca importado estaticamente, para não
- * entrar no bundle do cliente). O gate é o de `docs/ADR-DEMO-FEED-LOCKS.md`
- * (fail-closed) com uma extensão explícita só para desenvolvimento local.
+ * **Com a flag desligada (padrão):** comportamento idêntico ao anterior —
+ * demonstração gated (`docs/ADR-DEMO-FEED-LOCKS.md`) ou "em preparação".
+ * A UI em `src/app/social/**` não muda de contrato.
  *
- * **Próximo passo (documentado em `docs/SOCIAL-EXPERIENCIA.md`):** quando as
- * tabelas existirem, esta camada passa a projetar as mesmas formas a partir
- * delas; as páginas e componentes não mudam.
+ * **Demonstração:** fixture em `fixtures/social-demo/feed.json`, lida do disco
+ * em tempo de execução (nunca importada estaticamente).
  */
 
 const FIXTURE_PATH = path.join(process.cwd(), "fixtures", "social-demo", "feed.json");
@@ -190,11 +196,187 @@ export type SocialFeedResult =
     }
   | {
       status: "unavailable";
-      reason: "demo_disabled" | "fixture_invalid";
+      reason: "demo_disabled" | "fixture_invalid" | "backend_unavailable";
       demo: DemoState;
     };
 
+const BACKEND_KINDS = new Set([
+  "result",
+  "before_after",
+  "portfolio",
+  "product",
+  "news",
+  "tip",
+]);
+
+const BACKEND_ASPECTS = new Set(["portrait", "square", "landscape"]);
+
+type BackendFeedItem = {
+  id?: unknown;
+  kind?: unknown;
+  caption?: unknown;
+  createdAt?: unknown;
+  productName?: unknown;
+  categorySlug?: unknown;
+  authorSlug?: unknown;
+  authorName?: unknown;
+  authorAvatarPath?: unknown;
+  serviceName?: unknown;
+  serviceDurationMinutes?: unknown;
+  media?: unknown;
+};
+
+function isUuid(value: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+    value,
+  );
+}
+
+/** Projeta item da RPC pública para o contrato da UI — sem storage_path. */
+function mapBackendItem(raw: BackendFeedItem): SocialPost | null {
+  if (typeof raw.id !== "string" || !isUuid(raw.id)) return null;
+  if (typeof raw.kind !== "string" || !BACKEND_KINDS.has(raw.kind)) return null;
+  if (typeof raw.caption !== "string" || raw.caption.trim().length < 12) return null;
+  if (typeof raw.createdAt !== "string") return null;
+  if (typeof raw.authorSlug !== "string" || typeof raw.authorName !== "string") return null;
+
+  const categorySlug =
+    typeof raw.categorySlug === "string" && raw.categorySlug.length > 0
+      ? raw.categorySlug
+      : "servicos-gerais";
+
+  const mediaRaw = Array.isArray(raw.media) ? raw.media : [];
+  const media = mediaRaw
+    .map((entry) => {
+      if (!entry || typeof entry !== "object") return null;
+      const m = entry as Record<string, unknown>;
+      const aspect = typeof m.aspect === "string" && BACKEND_ASPECTS.has(m.aspect)
+        ? (m.aspect as SocialMediaAspect)
+        : null;
+      const alt = typeof m.alt === "string" ? m.alt : null;
+      if (!aspect || !alt || alt.trim().length < 6) return null;
+      // URL pública ainda não assinada nesta etapa: placeholder estável sem path interno.
+      return {
+        url: `/social/media/${raw.id}/${typeof m.position === "number" ? m.position : 0}`,
+        alt,
+        aspect,
+        width: typeof m.width === "number" ? m.width : undefined,
+        height: typeof m.height === "number" ? m.height : undefined,
+        role: typeof m.role === "string" ? m.role : "single",
+      };
+    })
+    .filter((item): item is NonNullable<typeof item> => item !== null);
+
+  const before = media.find((m) => m.role === "before");
+  const after = media.find((m) => m.role === "after");
+  const singles = media.filter((m) => m.role === "single").map(({ role: _r, ...rest }) => rest);
+
+  const beforeAfter =
+    before && after
+      ? {
+          before: { url: before.url, alt: before.alt, aspect: before.aspect, width: before.width, height: before.height },
+          after: { url: after.url, alt: after.alt, aspect: after.aspect, width: after.width, height: after.height },
+        }
+      : null;
+
+  return {
+    id: raw.id,
+    kind: raw.kind as SocialPostKind,
+    author: {
+      slug: raw.authorSlug,
+      displayName: raw.authorName,
+      category: { slug: categorySlug, label: categorySlug },
+      avatarUrl: null,
+      providerSlug: raw.authorSlug,
+    },
+    caption: raw.caption,
+    createdAt: raw.createdAt,
+    media: beforeAfter ? [] : singles,
+    beforeAfter,
+    service:
+      typeof raw.serviceName === "string" && raw.serviceName.length >= 2
+        ? {
+            name: raw.serviceName,
+            durationMinutes:
+              typeof raw.serviceDurationMinutes === "number"
+                ? raw.serviceDurationMinutes
+                : null,
+            priceCents: null,
+            bookableProviderSlug: raw.authorSlug,
+          }
+        : null,
+    productName: typeof raw.productName === "string" ? raw.productName : null,
+    metrics: { likes: 0, comments: 0 },
+  };
+}
+
+export function backendDecision() {
+  return evaluateSocialBackend(readSocialBackendEnvironment());
+}
+
+async function readBackendFeed(query: FeedQuery): Promise<SocialFeedResult> {
+  const decision = demoDecision();
+  const demo: DemoState = { ...decision, mode: "disabled", enabled: false, reason: "backend_path" };
+
+  if (!isSupabaseConfigured()) {
+    return { status: "unavailable", reason: "backend_unavailable", demo };
+  }
+
+  try {
+    const { createClient } = await import("@/lib/supabase/server");
+    const supabase = await createClient();
+    const limit = Math.min(Math.max(query.limit ?? 12, 1), 24);
+    const cursor =
+      typeof query.cursor === "string" && isUuid(query.cursor) ? query.cursor : null;
+    const category =
+      typeof query.category === "string" && query.category.length > 0
+        ? query.category
+        : null;
+
+    const { data, error } = await supabase.rpc("get_public_social_feed", {
+      p_cursor: cursor,
+      p_category: category,
+      p_limit: limit,
+    });
+
+    if (error || data == null) {
+      return { status: "unavailable", reason: "backend_unavailable", demo };
+    }
+
+    const payload = data as { items?: unknown; hasMore?: unknown };
+    const items = Array.isArray(payload.items) ? payload.items : [];
+    const posts = items
+      .map((item) => mapBackendItem(item as BackendFeedItem))
+      .filter((post): post is SocialPost => post !== null);
+
+    const hasMore = payload.hasMore === true;
+    const nextCursor =
+      hasMore && posts.length > 0 ? posts[posts.length - 1]!.id : null;
+
+    const filter: FeedFilter =
+      query.filter === "para_voce" || query.filter === "recentes"
+        ? query.filter
+        : "recentes";
+
+    return {
+      status: "ready",
+      posts,
+      categories: listFeedCategories(posts),
+      total: posts.length,
+      nextCursor,
+      filter,
+      demo,
+    };
+  } catch {
+    return { status: "unavailable", reason: "backend_unavailable", demo };
+  }
+}
+
 export async function getSocialFeed(query: FeedQuery = {}): Promise<SocialFeedResult> {
+  if (backendDecision().enabled) {
+    return readBackendFeed(query);
+  }
+
   const decision = demoDecision();
 
   if (!decision.enabled) {
@@ -232,9 +414,23 @@ export async function getSocialFeed(query: FeedQuery = {}): Promise<SocialFeedRe
 export type SocialPostResult =
   | { status: "ready"; post: SocialPost; demo: DemoState }
   | { status: "not_found"; demo: DemoState }
-  | { status: "unavailable"; reason: "demo_disabled"; demo: DemoState };
+  | {
+      status: "unavailable";
+      reason: "demo_disabled" | "backend_unavailable";
+      demo: DemoState;
+    };
 
 export async function getSocialPost(id: string): Promise<SocialPostResult> {
+  if (backendDecision().enabled) {
+    // Detalhe por id ainda não tem RPC dedicada; fail-closed sem vazar erro.
+    const decision = demoDecision();
+    return {
+      status: "unavailable",
+      reason: "backend_unavailable",
+      demo: { ...decision, mode: "disabled", enabled: false, reason: "backend_path" },
+    };
+  }
+
   const decision = demoDecision();
   if (!decision.enabled) {
     return { status: "unavailable", reason: "demo_disabled", demo: { ...decision } };
@@ -260,9 +456,22 @@ export type SocialAuthorResult =
       demo: DemoState;
     }
   | { status: "not_found"; demo: DemoState }
-  | { status: "unavailable"; reason: "demo_disabled"; demo: DemoState };
+  | {
+      status: "unavailable";
+      reason: "demo_disabled" | "backend_unavailable";
+      demo: DemoState;
+    };
 
 export async function getSocialAuthor(slug: string): Promise<SocialAuthorResult> {
+  if (backendDecision().enabled) {
+    const decision = demoDecision();
+    return {
+      status: "unavailable",
+      reason: "backend_unavailable",
+      demo: { ...decision, mode: "disabled", enabled: false, reason: "backend_path" },
+    };
+  }
+
   const decision = demoDecision();
   if (!decision.enabled) {
     return { status: "unavailable", reason: "demo_disabled", demo: { ...decision } };

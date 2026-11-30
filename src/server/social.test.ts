@@ -12,9 +12,12 @@ import {
 const ENV_KEYS = [
   "MARCOU_DEMO_FEED_ENABLED",
   "MARCOU_DEMO_FEED_LOCAL",
+  "MARCOU_SOCIAL_BACKEND_ENABLED",
   "CONTEXT",
   "PULL_REQUEST",
   "NODE_ENV",
+  "NEXT_PUBLIC_SUPABASE_URL",
+  "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
 ] as const;
 
 /** `process.env.NODE_ENV` é readonly nos tipos do Node; o teste precisa mutá-lo. */
@@ -33,10 +36,19 @@ function enableLocalDemo() {
 function disableDemo() {
   delete env.MARCOU_DEMO_FEED_ENABLED;
   delete env.MARCOU_DEMO_FEED_LOCAL;
+  delete env.MARCOU_SOCIAL_BACKEND_ENABLED;
   delete env.CONTEXT;
   delete env.PULL_REQUEST;
   env.NODE_ENV = "production";
 }
+
+function enableBackendWithoutSupabase() {
+  disableDemo();
+  env.MARCOU_SOCIAL_BACKEND_ENABLED = "true";
+  delete env.NEXT_PUBLIC_SUPABASE_URL;
+  delete env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+}
+
 
 beforeEach(() => {
   saved = {};
@@ -141,5 +153,55 @@ describe("server/social — demonstração habilitada", () => {
     if (feed.status === "unavailable") expect(feed.reason).toBe("fixture_invalid");
 
     vi.spyOn(process, "cwd").mockImplementation(originalCwd);
+  });
+
+  it("com flag de backend desligada mantém o caminho demo idêntico", async () => {
+    enableLocalDemo();
+    delete env.MARCOU_SOCIAL_BACKEND_ENABLED;
+    const feed = await getSocialFeed({ limit: 6 });
+    expect(feed.status).toBe("ready");
+    if (feed.status === "ready") {
+      expect(feed.posts.length).toBeGreaterThan(0);
+      expect(feed.demo.enabled).toBe(true);
+    }
+  });
+
+  it("com flag de backend ligada e sem Supabase devolve unavailable sem lançar", async () => {
+    enableBackendWithoutSupabase();
+    await expect(getSocialFeed()).resolves.toMatchObject({
+      status: "unavailable",
+      reason: "backend_unavailable",
+    });
+    await expect(getSocialPost("qualquer")).resolves.toMatchObject({
+      status: "unavailable",
+      reason: "backend_unavailable",
+    });
+    await expect(getSocialAuthor("qualquer")).resolves.toMatchObject({
+      status: "unavailable",
+      reason: "backend_unavailable",
+    });
+  });
+
+  it("erro de rede no backend é fail-closed (unavailable, sem exceção)", async () => {
+    disableDemo();
+    env.MARCOU_SOCIAL_BACKEND_ENABLED = "true";
+    env.NEXT_PUBLIC_SUPABASE_URL = "https://example.supabase.co";
+    env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = "test-publishable-key";
+
+    vi.resetModules();
+    vi.doMock("@/lib/supabase/server", () => ({
+      createClient: vi.fn(async () => ({
+        rpc: vi.fn(async () => {
+          throw new Error("network down");
+        }),
+      })),
+    }));
+
+    const { getSocialFeed: reloaded } = await import("@/server/social");
+    await expect(reloaded()).resolves.toMatchObject({
+      status: "unavailable",
+      reason: "backend_unavailable",
+    });
+    vi.doUnmock("@/lib/supabase/server");
   });
 });
