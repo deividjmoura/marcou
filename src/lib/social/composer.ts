@@ -117,6 +117,16 @@ export function validateComposerDraft(draft: ComposerDraft): ComposerValidation 
 }
 
 /** Sugestão de tipo a partir do contexto (o profissional pode trocar). */
+/** Rascunho com conteúdo que se perde ao sair/recarregar. */
+export function isComposerDraftDirty(draft: ComposerDraft): boolean {
+  return (
+    draft.caption.trim().length > 0 ||
+    draft.media.length > 0 ||
+    Boolean(draft.productName?.trim()) ||
+    Boolean(draft.serviceId)
+  );
+}
+
 export function suggestKind(hasService: boolean): SocialPostKind {
   return hasService ? "service" : "result";
 }

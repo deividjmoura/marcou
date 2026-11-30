@@ -8,6 +8,7 @@ import {
   EMPTY_COMPOSER_DRAFT,
   MEDIA_ALT_MAX_LENGTH,
   MAX_MEDIA_ITEMS,
+  isComposerDraftDirty,
   validateComposerDraft,
   type ComposerDraft,
   type ComposerMediaDraft,
@@ -49,12 +50,7 @@ export function Composer({ services, authorName }: ComposerProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const objectUrls = useRef<string[]>([]);
 
-  const isDirty =
-    phase === "editing" &&
-    (draft.caption.trim().length > 0 ||
-      draft.media.length > 0 ||
-      Boolean(draft.productName?.trim()) ||
-      Boolean(draft.serviceId));
+  const isDirty = phase === "editing" && isComposerDraftDirty(draft);
 
   useEffect(() => {
     if (!isDirty) return;

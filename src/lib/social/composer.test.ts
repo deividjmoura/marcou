@@ -4,6 +4,7 @@ import {
   EMPTY_COMPOSER_DRAFT,
   MAX_MEDIA_ITEMS,
   suggestKind,
+  isComposerDraftDirty,
   validateComposerDraft,
   type ComposerDraft,
 } from "@/lib/social/composer";
@@ -103,5 +104,29 @@ describe("social/composer", () => {
       expect(meta.description.length).toBeGreaterThan(10);
       expect(meta.glyph.length).toBeGreaterThan(0);
     }
+  });
+});
+
+describe("isComposerDraftDirty", () => {
+  it("é limpo no rascunho vazio", () => {
+    expect(isComposerDraftDirty(EMPTY_COMPOSER_DRAFT)).toBe(false);
+  });
+
+  it("marca legenda, mídia, produto ou serviço", () => {
+    expect(
+      isComposerDraftDirty({ ...EMPTY_COMPOSER_DRAFT, caption: "texto" }),
+    ).toBe(true);
+    expect(
+      isComposerDraftDirty({
+        ...EMPTY_COMPOSER_DRAFT,
+        media: [{ url: null, alt: "", aspect: "square" }],
+      }),
+    ).toBe(true);
+    expect(
+      isComposerDraftDirty({ ...EMPTY_COMPOSER_DRAFT, productName: "Kit" }),
+    ).toBe(true);
+    expect(
+      isComposerDraftDirty({ ...EMPTY_COMPOSER_DRAFT, serviceId: "s1" }),
+    ).toBe(true);
   });
 });
