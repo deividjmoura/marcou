@@ -8,6 +8,7 @@ import {
   EMPTY_COMPOSER_DRAFT,
   MEDIA_ALT_MAX_LENGTH,
   MAX_MEDIA_ITEMS,
+  isComposerDraftDirty,
   validateComposerDraft,
   type ComposerDraft,
   type ComposerMediaDraft,
@@ -48,6 +49,25 @@ export function Composer({ services, authorName }: ComposerProps) {
   const altIdPrefix = useId();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const objectUrls = useRef<string[]>([]);
+
+  const isDirty = phase === "editing" && isComposerDraftDirty(draft);
+
+  useEffect(() => {
+    if (!isDirty) return;
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [isDirty]);
+
+  function confirmLeave(): boolean {
+    if (!isDirty) return true;
+    return window.confirm(
+      "Há alterações não publicadas neste rascunho. Se sair agora, elas serão perdidas.",
+    );
+  }
 
   useEffect(() => {
     return () => {
@@ -332,13 +352,20 @@ export function Composer({ services, authorName }: ComposerProps) {
           <button type="submit" className={styles.primaryButton} disabled={phase === "publishing"}>
             {phase === "publishing" ? "Preparando prévia…" : "Revisar e publicar"}
           </button>
-          <Link className={styles.ghostButton} href="/social">
+          <Link
+            className={styles.ghostButton}
+            href="/social"
+            onClick={(event) => {
+              if (!confirmLeave()) event.preventDefault();
+            }}
+          >
             Cancelar
           </Link>
         </div>
         <p className={styles.hint}>
           Publicação real depende do schema social aprovado. Nesta demonstração, a revisão não
-          grava nada.
+          grava nada. O rascunho não sobrevive a recarregar a página — ao sair com alterações,
+          pedimos confirmação para evitar perda acidental.
         </p>
       </form>
 
