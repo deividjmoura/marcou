@@ -1,4 +1,6 @@
-# Runbook — aplicar as migrations 26 e 27 em **staging**
+# Runbook — aplicar as migrations 26 e 27 em **staging confirmado**
+
+> **BLOQUEIO CRÍTICO (04/12/2026):** a ref `peornypgltuueubmsucm` é PRODUÇÃO, não staging. Um projeto staging separado ainda não foi identificado/confirmado. Este runbook NÃO pode ser executado contra essa ref. Antes de qualquer uso, o responsável deve informar e confirmar a ref exclusiva de staging. Consulte `docs/AMBIENTES-SUPABASE.md`.
 
 > **Quem executa:** responsável pelo projeto (dono do Supabase). Nenhum agente
 > executa este roteiro: ele envolve escrever no banco e usar credenciais.
@@ -22,7 +24,8 @@
 
 ## 0. Pré-requisitos
 
-- [ ] Projeto de **staging** identificado (ref do projeto, não o de produção).
+- [ ] Projeto de **staging** identificado e confirmado pelo responsável (ref diferente de `peornypgltuueubmsucm`).
+- [ ] Confirmado que a conexão/CLI aponta para essa ref de staging, nunca para produção.
 - [ ] Acesso ao SQL Editor ou Supabase CLI com a `service_role`/`postgres`.
 - [ ] Snapshot/backup do staging (Dashboard → Database → Backups) ou confirmação
       de que é um ambiente descartável.
