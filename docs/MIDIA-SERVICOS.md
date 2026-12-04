@@ -107,6 +107,32 @@ propriedade específicos, mas compartilha o mesmo validador e limite.
   real do Storage permanece pendente para o responsável no roteiro de
   produção.
 
+## Variantes otimizadas (#84)
+
+- Cada upload do pipeline único gera, além do objeto original, uma **variante
+  otimizada**: redimensionada para a dimensão máxima (1280 px, sem ampliar
+  imagens menores) e recomprimida na mesma extensão (JPEG/PNG/WebP), gerada
+  server-side com sharp (`src/server/media-variants.ts`).
+- Caminho da variante, derivado deterministicamente do original:
+  `providers/{provider}/{avatar|cover|services/{service}}/optimized/{uuid}.{ext}`
+  (`optimizedMediaPath`). A referência no banco continua apontando para o
+  original; a variante é um objeto acompanhante no mesmo bucket.
+- **Invariante:** a referência no banco só é atualizada depois que a variante
+  está no Storage — uma referência nunca fica sem sua variante. Falha na
+  geração/envio da variante apaga o original enviado e aborta o upload.
+- URLs públicos (`avatar_url`, `cover_url`, `image_url`) servem a **variante**
+  (`src/server/bookings.ts`/`src/server/services.ts` derivam o caminho); o
+  original permanece como fonte de qualidade e para regenerações.
+- Substituição e remoção limpam o original **e** a variante juntos
+  (`companionObjectPaths`); caminhos residuais fora da gramática canônica
+  limpam só o original, sem falhar o cleanup.
+- Gramática de caminhos ampliada para o segmento opcional `optimized/` via
+  migration `20261204000200_media_optimized_variants.sql` (constraints de
+  formato e políticas de Storage derrubadas e recriadas com os mesmos nomes;
+  a checagem de ownership via `providers.owner_id = auth.uid()` não muda).
+- O harness de reconciliação exclui as variantes derivadas da contagem de
+  órfãos e verifica a gramática de variantes (14 verificações).
+
 ## Segurança e testes
 
 As políticas de `storage.objects` conferem bucket, formato do caminho e

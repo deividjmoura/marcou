@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { minutesToTimeString, timeStringToMinutes } from "@/lib/time";
+import { optimizedMediaUrl } from "./media-variants";
 import type {
   AvailabilityExceptionInput,
   AvailabilityRuleInput,
@@ -37,7 +38,9 @@ export async function listServicesForOwner(
   return (data ?? []).map((service) => ({
     ...service,
     image_url: service.image_path
-      ? supabase.storage.from("service-images").getPublicUrl(service.image_path).data.publicUrl
+      ? supabase.storage
+          .from("service-images")
+          .getPublicUrl(optimizedMediaUrl(service.image_path)).data.publicUrl
       : null,
   })) as Service[];
 }

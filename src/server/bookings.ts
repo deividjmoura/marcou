@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { safeNextPath } from "@/lib/identity";
 import { timeStringToMinutes } from "@/lib/time";
+import { optimizedMediaUrl } from "./media-variants";
 import {
   generateSlots,
   localToUtc,
@@ -174,10 +175,14 @@ function withProviderAvatarUrl(
   return {
     ...provider,
     avatar_url: provider.avatar_path
-      ? supabase.storage.from("service-images").getPublicUrl(provider.avatar_path).data.publicUrl
+      ? supabase.storage
+          .from("service-images")
+          .getPublicUrl(optimizedMediaUrl(provider.avatar_path)).data.publicUrl
       : null,
     cover_url: provider.cover_path
-      ? supabase.storage.from("service-images").getPublicUrl(provider.cover_path).data.publicUrl
+      ? supabase.storage
+          .from("service-images")
+          .getPublicUrl(optimizedMediaUrl(provider.cover_path)).data.publicUrl
       : null,
   };
 }
@@ -231,7 +236,9 @@ export async function listActiveServices(providerId: string): Promise<Service[]>
   return (data ?? []).map((service) => ({
     ...service,
     image_url: service.image_path
-      ? supabase.storage.from("service-images").getPublicUrl(service.image_path).data.publicUrl
+      ? supabase.storage
+          .from("service-images")
+          .getPublicUrl(optimizedMediaUrl(service.image_path)).data.publicUrl
       : null,
   })) as Service[];
 }

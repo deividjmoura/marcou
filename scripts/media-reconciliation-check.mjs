@@ -170,6 +170,18 @@ await db.query(`
   values ('service-images', $1, $2), ('service-images', $3, $2), ('service-images', $4, $2)
 `, [avatarAPath, ownerA, coverAPath, serviceAImagePath]);
 
+// Variantes otimizadas (derivadas das referências acima): acompanhantes
+// esperadas — a reconciliação não deve contá-las como órfãos.
+await db.query(`
+  insert into storage.objects (bucket_id, name, owner_id)
+  values ('service-images', $1, $2), ('service-images', $3, $2), ('service-images', $4, $2)
+`, [
+  `providers/${providerA}/avatar/optimized/aaaa1111-1111-4111-8111-111111111111.png`,
+  ownerA,
+  `providers/${providerA}/cover/optimized/bbbb2222-2222-4222-8222-222222222222.jpg`,
+  `providers/${providerA}/services/${serviceA1}/optimized/cccc3333-3333-4333-8333-333333333333.webp`,
+]);
+
 async function collectReferences() {
   const serviceRefs = await db.query(
     `select image_path as path from public.services where image_path is not null`,
@@ -188,10 +200,20 @@ async function collectReferences() {
 }
 
 async function collectObjectNames() {
+  const references = await collectReferences();
+  const refSet = new Set(references.map((value) => value?.trim()).filter(Boolean));
   const result = await db.query(
     `select name from storage.objects where bucket_id = 'service-images'`,
   );
-  return result.rows.map((row) => row.name);
+  // Variantes otimizadas são derivadas deterministicamente das referências
+  // (caminho `optimized/`): são acompanhantes esperadas, não são órfãos.
+  return result.rows
+    .map((row) => row.name)
+    .filter((name) => {
+      if (refSet.has(name)) return true;
+      const marker = name.lastIndexOf("/optimized/");
+      return marker === -1 || !refSet.has(name.replace("/optimized/", "/"));
+    });
 }
 
 async function assertConsistent(label) {
@@ -225,7 +247,12 @@ check(
 // C1: estado base consistente (avatar + capa + imagem de serviço referenciados).
 await assertConsistent("estado base: sem órfãos e sem referências quebradas");
 
-// C2: substituição com cleanup bem-sucedido mantém o estado consistente.
+// Variantes derivadas dos objetos fixturados (companheiros dos originais).
+const serviceAImageVariantPath = `providers/${providerA}/services/${serviceA1}/optimized/cccc3333-3333-4333-8333-333333333333.webp`;
+const avatarAImageVariantPath = `providers/${providerA}/avatar/optimized/aaaa1111-1111-4111-8111-111111111111.png`;
+
+// C2: substituição com cleanup bem-sucedido mantém o estado consistente. O
+// pipeline limpa o original anterior e a variante derivada juntos.
 const replacedPath = `providers/${providerA}/services/${serviceA1}/dddd4444-4444-4444-8444-444444444444.png`;
 await db.query(
   `insert into storage.objects (bucket_id, name, owner_id) values ('service-images', $1, $2)`,
@@ -235,34 +262,45 @@ await db.query(`update public.services set image_path = $1 where id = $2`, [
   replacedPath,
   serviceA1,
 ]);
-await db.query(`delete from storage.objects where bucket_id = 'service-images' and name = $1`, [
-  serviceAImagePath,
-]);
+await db.query(
+  `delete from storage.objects
+     where bucket_id = 'service-images' and name in ($1, $2)`,
+  [serviceAImagePath, serviceAImageVariantPath],
+);
 await assertConsistent("substituição com cleanup: estado consistente");
 
-// C3: falha de cleanup após substituição deixa órfão, detectado pela
-// reconciliação; a limpeza corretiva restaura o estado consistente.
+// C3: falha de cleanup após substituição deixa os dois objetos anteriores
+// (original + variante) como órfãos, detectados pela reconciliação; a limpeza
+// corretiva restaura o estado consistente.
 await db.query(
   `insert into storage.objects (bucket_id, name, owner_id) values ('service-images', $1, $2)`,
   [serviceAImagePath, ownerA],
 );
+await db.query(
+  `insert into storage.objects (bucket_id, name, owner_id) values ('service-images', $1, $2)`,
+  [serviceAImageVariantPath, ownerA],
+);
 {
   const report = reconcile(await collectReferences(), await collectObjectNames());
   check(
-    "falha de cleanup: órfão detectado sem referência quebrada",
-    report.orphans.length === 1 &&
-      report.orphans[0] === serviceAImagePath &&
+    "falha de cleanup: órfãos detectados sem referência quebrada",
+    report.orphans.length === 2 &&
+      report.orphans.includes(serviceAImagePath) &&
+      report.orphans.includes(serviceAImageVariantPath) &&
       report.brokenReferences.length === 0,
     JSON.stringify(report),
   );
 }
-await db.query(`delete from storage.objects where bucket_id = 'service-images' and name = $1`, [
-  serviceAImagePath,
-]);
-await assertConsistent("limpeza corretiva do órfão: estado consistente");
+await db.query(
+  `delete from storage.objects
+     where bucket_id = 'service-images' and name in ($1, $2)`,
+  [serviceAImagePath, serviceAImageVariantPath],
+);
+await assertConsistent("limpeza corretiva dos órfãos: estado consistente");
 
-// C4: objeto apagado por fora do pipeline produz referência quebrada,
-// detectada pela reconciliação; restaurar o objeto restaura a consistência.
+// C4: objeto apagado por fora do pipeline produz referência quebrada (e a
+// variante derivada fica órfã), detectadas pela reconciliação; restaurar o
+// original restaura a consistência.
 await db.query(`delete from storage.objects where bucket_id = 'service-images' and name = $1`, [
   avatarAPath,
 ]);
@@ -272,6 +310,8 @@ await db.query(`delete from storage.objects where bucket_id = 'service-images' a
     "deletação por fora do pipeline: referência quebrada detectada",
     report.brokenReferences.length === 1 &&
       report.brokenReferences[0] === avatarAPath &&
+      // A variante derivada permanece como acompanhante da referência (que é
+      // quebrada); o cleanup do pipeline remove original + variante juntos.
       report.orphans.length === 0,
     JSON.stringify(report),
   );
@@ -327,6 +367,58 @@ check(
   "serviços legados sem imagem não geram referência quebrada",
   Number(nullRefs.rows[0].total) >= 1,
   JSON.stringify(nullRefs.rows),
+);
+
+// C9: a gramática estendida aceita o segmento optimized/ nas constraints de
+// formato (caminho de variante como referência é válido).
+const variantServicePath = `providers/${providerA}/services/${serviceA1}/optimized/dddd4444-4444-4444-8444-444444444444.png`;
+const variantServiceInsert = await db.query(
+  `insert into public.services (provider_id, name, duration_minutes, price_cents, image_path)
+   values ($1, 'Serviço com variante', 30, 1000, $2) returning id`,
+  [providerA, variantServicePath],
+);
+check(
+  "check de formato aceita caminho com segmento optimized/",
+  variantServiceInsert.rows.length === 1,
+  JSON.stringify(variantServiceInsert.rows),
+);
+
+// C10: a política de Storage relaxada aceita objeto de variante pelo dono e
+// rejeita a mesma variante de outro tenant (ownership mantido na gramática).
+const variantObjectPath = `providers/${providerA}/services/${serviceA1}/optimized/eeee5555-5555-4555-8555-555555555555.png`;
+async function tryInsertAs(uid) {
+  const client = new Client({
+    host: "127.0.0.1",
+    port: PORT,
+    database: DATABASE,
+    user: "authenticated",
+    password: PASSWORD,
+  });
+  await client.connect();
+  await client.query("select set_config('request.jwt.claim.sub', $1, false)", [uid]);
+  try {
+    await client.query(
+      `insert into storage.objects (bucket_id, name) values ('service-images', $1)`,
+      [variantObjectPath],
+    );
+    return true;
+  } catch {
+    return false;
+  } finally {
+    await client.query(
+      `delete from storage.objects where bucket_id = 'service-images' and name = $1`,
+      [variantObjectPath],
+    );
+    await client.end();
+  }
+}
+check(
+  "política de Storage aceita variante otimizada do dono",
+  await tryInsertAs(ownerA),
+);
+check(
+  "política de Storage rejeita variante otimizada de outro tenant",
+  !(await tryInsertAs(ownerB)),
 );
 
 await db.end();

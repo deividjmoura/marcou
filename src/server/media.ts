@@ -17,6 +17,7 @@
  */
 import { createClient } from "@/lib/supabase/server";
 import { inspectServiceImage } from "./service-image-validation";
+import { generateMediaVariant, optimizedMediaPath } from "./media-variants";
 
 export type MediaKind = "avatar" | "cover" | "service";
 
@@ -109,6 +110,19 @@ function mediaPath(kind: MediaKind, providerId: string, serviceId?: string): str
 }
 
 /**
+ * Caminhos de cleanup: original + variante otimizada derivada. Caminhos que
+ * não seguem a gramática canônica (resíduos antigos fora do contrato) limpam
+ * só o original — o cleanup nunca falha por causa de um caminho residual.
+ */
+function companionObjectPaths(canonicalPath: string): string[] {
+  try {
+    return [canonicalPath, optimizedMediaPath(canonicalPath)];
+  } catch {
+    return [canonicalPath];
+  }
+}
+
+/**
  * Upload unificado. Validação + caminho gerado server-side + RLS como boundary
  * final de ownership. O cliente nunca fornece o path.
  */
@@ -148,6 +162,38 @@ export async function uploadMedia(
     throw new Error("Não foi possível enviar a imagem. Tente novamente.");
   }
 
+  // Variante otimizada: a referência no banco só é atualizada depois que a
+  // variante está no Storage — uma referência nunca fica sem sua variante.
+  // Falha na geração/envio apaga o original enviado e aborta o upload.
+  const variantPath = optimizedMediaPath(path);
+  let variantBytes: Uint8Array;
+  try {
+    variantBytes = await generateMediaVariant(bytes, metadata.mime);
+  } catch (error) {
+    await supabase.storage
+      .from("service-images")
+      .remove([path])
+      .catch(() => undefined);
+    const reason = error instanceof Error ? error.message : "falha inesperada";
+    throw new Error(
+      `A imagem foi enviada, mas a variante otimizada não pôde ser gerada: ${reason}`,
+    );
+  }
+  const { error: variantUploadError } = await supabase.storage
+    .from("service-images")
+    .upload(variantPath, variantBytes, {
+      contentType: metadata.mime,
+      cacheControl: "31536000",
+      upsert: false,
+    });
+  if (variantUploadError) {
+    await supabase.storage
+      .from("service-images")
+      .remove([path])
+      .catch(() => undefined);
+    throw new Error("A imagem foi enviada, mas a variante otimizada não pôde ser enviada.");
+  }
+
   const column = kind === "avatar" ? "avatar_path" : kind === "cover" ? "cover_path" : "image_path";
   const { data: updated, error: updateError } =
     kind === "service"
@@ -172,7 +218,10 @@ export async function uploadMedia(
 
   let cleanupWarning = false;
   if (previousPath && previousPath !== path) {
-    const { error } = await supabase.storage.from("service-images").remove([previousPath]);
+    // Substituição: limpa o original anterior e a variante derivada dele.
+    const { error } = await supabase.storage
+      .from("service-images")
+      .remove(companionObjectPaths(previousPath));
     cleanupWarning = Boolean(error);
   }
   return { cleanupWarning };
@@ -209,7 +258,9 @@ export async function removeMedia(
     throw new Error("Não foi possível remover a imagem.");
   }
 
-  const { error } = await supabase.storage.from("service-images").remove([previousPath]);
+  const { error } = await supabase.storage
+    .from("service-images")
+    .remove(companionObjectPaths(previousPath));
   return { cleanupWarning: Boolean(error) };
 }
 
