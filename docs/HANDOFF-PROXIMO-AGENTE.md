@@ -266,3 +266,16 @@ foi aplicada no ambiente real.
 | Índice geral | `docs/README.md` |
 | Contrato de reservas | `docs/CONTRATO-DOMINIO-AGENDAMENTOS.md` |
 | Notas da release `v0.1.0` | `docs/RELEASE-NOTES-2026-11-29.md` |
+
+
+## Atualização de handoff — 2026-12-04
+
+### P1 — Reconciliação do histórico (BLOQUEADO)
+
+Não aplicar migrations 26–29. O STAGING consultado tem cinco entradas remotas, enquanto a main contém 29 arquivos. Uma entrada antiga de hardening (`20261116030651 / 20261116030700_harden_security_definer_grants`) não tem arquivo correspondente; o arquivo atual `20261123133000_harden_security_definer_grants.sql` é diferente. A migration `20261116035000_fix_booking_idempotency_authorization.sql` não consta do histórico e a função remota continua sem validação de propriedade/evento no replay. Aguardar recuperação da migration histórica e reconciliação integral.
+
+### P2 — Validação local e schema (PARCIAL / BLOQUEADO)
+
+Foram confirmadas oito tabelas de aplicação em `public`, RLS habilitado nessas tabelas, nenhum bucket de Storage, ausência das tabelas/RPCs legais, rate limit e social. Funções SECURITY DEFINER consultadas ainda usam `search_path=public`. O clone do repositório falhou por DNS; não executar como se `npm ci`, hashes ou `test:db` tivessem passado.
+
+**Parecer atual: NO-GO.** Nenhuma migration aplicada; nenhuma alteração em produção. Ver [AUDITORIA-STAGING-RECONCILIACAO-2026-12-04.md](AUDITORIA-STAGING-RECONCILIACAO-2026-12-04.md) para a matriz completa e plano de desbloqueio.
