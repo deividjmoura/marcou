@@ -223,6 +223,9 @@ type BackendFeedItem = {
   authorAvatarPath?: unknown;
   serviceName?: unknown;
   serviceDurationMinutes?: unknown;
+  likeCount?: unknown;
+  commentCount?: unknown;
+  providerId?: unknown;
   media?: unknown;
 };
 
@@ -288,6 +291,7 @@ function mapBackendItem(raw: BackendFeedItem): SocialPost | null {
       category: { slug: categorySlug, label: categorySlug },
       avatarUrl: null,
       providerSlug: raw.authorSlug,
+      providerId: typeof raw.providerId === "string" ? raw.providerId : null,
     },
     caption: raw.caption,
     createdAt: raw.createdAt,
@@ -306,7 +310,10 @@ function mapBackendItem(raw: BackendFeedItem): SocialPost | null {
           }
         : null,
     productName: typeof raw.productName === "string" ? raw.productName : null,
-    metrics: { likes: 0, comments: 0 },
+    metrics: {
+      likes: typeof raw.likeCount === "number" && raw.likeCount >= 0 ? raw.likeCount : 0,
+      comments: typeof raw.commentCount === "number" && raw.commentCount >= 0 ? raw.commentCount : 0,
+    },
   };
 }
 
@@ -422,13 +429,36 @@ export type SocialPostResult =
 
 export async function getSocialPost(id: string): Promise<SocialPostResult> {
   if (backendDecision().enabled) {
-    // Detalhe por id ainda não tem RPC dedicada; fail-closed sem vazar erro.
     const decision = demoDecision();
-    return {
-      status: "unavailable",
-      reason: "backend_unavailable",
-      demo: { ...decision, mode: "disabled", enabled: false, reason: "backend_path" },
-    };
+    const demo: DemoState = { ...decision, mode: "disabled", enabled: false, reason: "backend_path" };
+
+    if (!isSupabaseConfigured()) {
+      return { status: "unavailable", reason: "backend_unavailable", demo };
+    }
+
+    try {
+      const { createClient } = await import("@/lib/supabase/server");
+      const supabase = await createClient();
+      // Par bloqueado → RPC devolve null (mesma semântica de não revelar).
+      const { data, error } = await supabase.rpc("get_public_social_post", {
+        p_post_id: id,
+      });
+
+      if (error) {
+        return { status: "unavailable", reason: "backend_unavailable", demo };
+      }
+      if (data == null) {
+        return { status: "not_found", demo };
+      }
+
+      const post = mapBackendItem(data as BackendFeedItem);
+      if (!post) {
+        return { status: "not_found", demo };
+      }
+      return { status: "ready", post, demo };
+    } catch {
+      return { status: "unavailable", reason: "backend_unavailable", demo };
+    }
   }
 
   const decision = demoDecision();
@@ -465,11 +495,62 @@ export type SocialAuthorResult =
 export async function getSocialAuthor(slug: string): Promise<SocialAuthorResult> {
   if (backendDecision().enabled) {
     const decision = demoDecision();
-    return {
-      status: "unavailable",
-      reason: "backend_unavailable",
-      demo: { ...decision, mode: "disabled", enabled: false, reason: "backend_path" },
-    };
+    const demo: DemoState = { ...decision, mode: "disabled", enabled: false, reason: "backend_path" };
+
+    if (!isSupabaseConfigured()) {
+      return { status: "unavailable", reason: "backend_unavailable", demo };
+    }
+
+    try {
+      const { createClient } = await import("@/lib/supabase/server");
+      const supabase = await createClient();
+      // Provider não publicado ou par bloqueado → null (mesma semântica de
+      // página vazia: não revela existência).
+      const { data, error } = await supabase.rpc("get_public_social_author", {
+        p_slug: slug,
+      });
+
+      if (error || data == null) {
+        return { status: "not_found", demo };
+      }
+
+      const payload = data as { author?: unknown; posts?: unknown };
+      if (!payload.author || typeof payload.author !== "object") {
+        return { status: "not_found", demo };
+      }
+
+      const authorRaw = payload.author as Record<string, unknown>;
+      if (typeof authorRaw.slug !== "string" || typeof authorRaw.displayName !== "string") {
+        return { status: "not_found", demo };
+      }
+
+      const postsRaw = Array.isArray(payload.posts) ? payload.posts : [];
+      const posts = postsRaw
+        .map((entry) => mapBackendItem(entry as BackendFeedItem))
+        .filter((entry): entry is SocialPost => entry !== null);
+
+      const categorySlug =
+        typeof authorRaw.categorySlug === "string" && authorRaw.categorySlug.length > 0
+          ? authorRaw.categorySlug
+          : "servicos-gerais";
+
+      return {
+        status: "ready",
+        author: {
+          slug: authorRaw.slug,
+          displayName: authorRaw.displayName,
+          category: { slug: categorySlug, label: categorySlug },
+          avatarUrl: null,
+          providerSlug: authorRaw.slug,
+          providerId: typeof authorRaw.providerId === "string" ? authorRaw.providerId : null,
+        },
+        posts,
+        categories: [],
+        demo,
+      };
+    } catch {
+      return { status: "unavailable", reason: "backend_unavailable", demo };
+    }
   }
 
   const decision = demoDecision();

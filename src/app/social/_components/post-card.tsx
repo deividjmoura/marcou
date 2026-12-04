@@ -3,6 +3,7 @@ import styles from "../social.module.css";
 import { formatDuration, formatPrice, relativeTime } from "@/lib/social/format";
 import type { SocialPost } from "@/lib/social/types";
 import { AuthorHead, KindBadge, socialPostHref, socialProfileHref } from "./atoms";
+import { LikeSaveBar } from "./engagement-actions";
 import { LikeButton, ShareButton } from "./interactions";
 import { PostVisual } from "./media";
 
@@ -13,6 +14,11 @@ interface PostCardProps {
   clampCaption?: boolean;
   priority?: boolean;
   shareUrl: string;
+  /** Estado do espectador real (backend + auth); ausente → curtida de demo. */
+  engagement?: {
+    liked: boolean;
+    saved: boolean;
+  };
 }
 
 export function SocialPostCard({
@@ -21,6 +27,7 @@ export function SocialPostCard({
   clampCaption = true,
   priority = false,
   shareUrl,
+  engagement,
 }: PostCardProps) {
   const service = post.service;
   const price = formatPrice(service?.priceCents);
@@ -74,7 +81,16 @@ export function SocialPostCard({
         ) : null}
 
         <div className={styles.actionsRow}>
-          <LikeButton baseLikes={post.metrics.likes} />
+          {engagement ? (
+            <LikeSaveBar
+              postId={post.id}
+              initialLiked={engagement.liked}
+              initialLikeCount={post.metrics.likes}
+              initialSaved={engagement.saved}
+            />
+          ) : (
+            <LikeButton baseLikes={post.metrics.likes} />
+          )}
           <Link className={styles.action} href={href}>
             Abrir
           </Link>

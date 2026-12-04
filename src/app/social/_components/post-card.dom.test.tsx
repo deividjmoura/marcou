@@ -34,6 +34,17 @@ vi.mock("next/image", () => ({
   ),
 }));
 
+vi.mock("../actions", () => ({
+  toggleLikeAction: vi.fn(),
+  toggleSaveAction: vi.fn(),
+  toggleFollowAction: vi.fn(),
+  submitCommentAction: vi.fn(),
+  removeCommentAction: vi.fn(),
+  reportAction: vi.fn(),
+  setMuteAction: vi.fn(),
+  toggleBlockAction: vi.fn(),
+}));
+
 import { SocialPostCard } from "./post-card";
 import type { SocialPost } from "@/lib/social/types";
 
