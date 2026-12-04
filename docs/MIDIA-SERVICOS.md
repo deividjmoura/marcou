@@ -82,6 +82,31 @@ propriedade específicos, mas compartilha o mesmo validador e limite.
   upload), o serviço permanece criado e o erro pede o reenvio da imagem; o
   serviço só atende à regra depois do reenvio bem-sucedido.
 
+## Reconciliação de mídia (#84)
+
+- Garantia de consistência entre as referências no banco (`services.image_path`,
+  `providers.avatar_path`, `providers.cover_path`) e os objetos do bucket
+  `service-images`:
+  - **referência quebrada**: caminho referenciado no banco sem objeto no
+    Storage (ex.: objeto apagado por fora do pipeline);
+  - **órfão**: objeto no Storage sem referência no banco (ex.: falha de
+    cleanup após substituição/remoção).
+- A pipeline já garante que falhas de cleanup **nunca** produzam referência
+  quebrada: a referência é atualizada/removida antes da tentativa de apagar
+  o objeto. A reconciliação detecta os resíduos (órfãos) e referências
+  quebradas introduzidas por operações fora do pipeline, orientando a
+  limpeza corretiva.
+- Lógica canônica pura: `src/server/media-reconciliation.ts`
+  (`reconcileMedia`/`findOrphanObjects`/`findBrokenReferences`), testada em
+  unidade (`src/server/media-reconciliation.test.ts`).
+- Harness de integração: `scripts/media-reconciliation-check.mjs` (ligado ao
+  `npm run test:db`) aplica as migrations no PostgreSQL embutido e exercita
+  substituição com/sem cleanup, remoção, deleção por fora do pipeline, check
+  de formato e scoping por bucket. O harness emula somente
+  `storage.buckets`/`storage.objects`/`storage.foldername()`; a validação
+  real do Storage permanece pendente para o responsável no roteiro de
+  produção.
+
 ## Segurança e testes
 
 As políticas de `storage.objects` conferem bucket, formato do caminho e
