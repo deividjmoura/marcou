@@ -131,7 +131,24 @@ Os triggers caem junto com as tabelas; nenhuma tabela legada é alterada.
   04/12/2026) foi corrigida em commit separado `test(booking)` nesta mesma
   PR; a cadeia `npm run test:db` fecha 100% verde com os 10 harnesses.
 
-## 8. Pendências do responsável
+## 8. Listas de conexões e estado de follow (#92)
+
+Migration `20261204130000_social_follow_lists.sql` — **nenhuma tabela é criada ou alterada**; apenas funções de leitura com projeção mínima e o ponto único de decisão de follow.
+
+**Decisão de privacidade (beta):** seguir um perfil profissional publicado é um ato público — a lista de seguidores de um provider publicado é projeção pública mínima (`displayName`, `providerSlug` quando o seguidor tem perfil publicado próprio, `avatarPath`, `followedAt`). **Nunca expõe o uuid da conta de autenticação**: o cursor público é um token opaco (digest md5 de `created_at|follower_id`), e cursor inválido/adulterado cai na primeira página. A lista "seguindo" é **privada do próprio titular** (ator sempre `auth.uid()`; nenhum parâmetro de usuário é aceito do cliente) e sinaliza `isPublished` para a UI dimir providers que saíram do ar. Contadores de follow são derivados por `count(*)` na consulta — recontáveis por construção; materializar em `providers` é decisão da #86/#88 se desempenho exigir (não feito para não cruzar com a Frente A).
+
+| Função | Papéis | Comportamento |
+| --- | --- | --- |
+| `get_public_provider_followers(provider, cursor, limit)` | `anon + authenticated + service_role` | seguidores de provider publicado; provider oculto/não publicado → página vazia com `followerCount` 0, sem revelar existência; `limit` clampado 1–50 |
+| `get_account_following(cursor, limit)` | `authenticated` | lista privada "seguindo" do próprio titular, paginação por cursor (uuid do provider) |
+| `get_social_follow_state(provider)` | `anon + authenticated + service_role` | `{following, followerCount}` para botões em perfil/cards; anon sempre `following: false`; provider não publicado → zeros |
+| `social_follow_allowed(follower, provider)` | `authenticated` (uso interno das RPCs) | **ponto único de decisão**: perfil publicado e não próprio. O bloqueio direcional/suspensão (#103) estende **esta função** — nenhuma RPC de follow precisará ser reescrita, sem ciclo de dependência |
+
+`toggle_social_follow` passa a derivar a decisão de `social_follow_allowed` (comportamento observável idêntico ao da #90: idempotente, contagem real). Os "estados de botão em perfil/cards" são consumidos pela #86 (Frente A — dona do perfil `/p/[slug]`) e pela #95; esta entrega entrega o contrato pronto.
+
+Rollback: `drop function` das quatro acima + recriar `toggle_social_follow` da versão da migration `20261204100000` (ou restaurar do git).
+
+## 9. Pendências do responsável
 
 - Aplicar esta migration em staging/produção quando aprovada (runbook em
   [`TESTE-REAL-PRODUCAO.md`](TESTE-REAL-PRODUCAO.md) §1, entrada 29).

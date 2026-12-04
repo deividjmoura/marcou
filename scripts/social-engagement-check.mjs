@@ -526,6 +526,124 @@ try {
     "permission denied for function",
   );
 
+  console.log("\n[follows: listas e estado]");
+  // Massa: user1 e user2 seguem providerA; ownerB (provider publicado
+  // próprio) e ownerHidden (provider não publicado) também seguem providerA.
+  const ownerBClient = await asRole("authenticated", ownerB);
+  await rpc(user1Client, "toggle_social_follow", [providerA]);
+  await rpc(user2Client, "toggle_social_follow", [providerA]);
+  await rpc(ownerBClient, "toggle_social_follow", [providerA]);
+  await db.query(
+    `insert into public.social_follows (follower_id, provider_id) values ($1, $2)`,
+    [ownerHidden, providerA],
+  );
+
+  const stateAnon = single(await anonClient.query(
+    `select public.get_social_follow_state($1) as out`,
+    [providerA],
+  ));
+  check(
+    "estado para visitante: sem follow e contagem real",
+    stateAnon?.following === false && stateAnon?.followerCount === 4,
+    JSON.stringify(stateAnon),
+  );
+  const stateUser1 = single(await rpc(user1Client, "get_social_follow_state", [providerA]));
+  check(
+    "estado para seguidor autenticado",
+    stateUser1?.following === true && stateUser1?.followerCount === 4,
+  );
+  const stateHidden = single(await anonClient.query(
+    `select public.get_social_follow_state($1) as out`,
+    [providerHidden],
+  ));
+  check(
+    "estado de provider não publicado não revela existência",
+    stateHidden?.following === false && stateHidden?.followerCount === 0,
+  );
+
+  const followersPage1 = single(await anonClient.query(
+    `select public.get_public_provider_followers($1, null, 2) as out`,
+    [providerA],
+  ));
+  check(
+    "lista pública de seguidores: projeção mínima e sem uuid de conta",
+    followersPage1?.items?.length === 2 &&
+      followersPage1?.followerCount === 4 &&
+      followersPage1.items.every(
+        (item) =>
+          item.followerId === undefined &&
+          !("userId" in item) &&
+          typeof item.displayName === "string" &&
+          /^[0-9a-f]{32}$/.test(String(item.cursor)),
+      ),
+    JSON.stringify(followersPage1),
+  );
+
+  const followersPage2 = single(await anonClient.query(
+    `select public.get_public_provider_followers($1, $2, 2) as out`,
+    [providerA, followersPage1.items[1].cursor],
+  ));
+  const allFollowerItems = [...followersPage1.items, ...(followersPage2?.items ?? [])];
+  const cursors = allFollowerItems.map((item) => item.cursor);
+  check(
+    "paginação por cursor opaco avança sem repetir",
+    followersPage2?.hasMore === false &&
+      allFollowerItems.length === 4 &&
+      new Set(cursors).size === 4,
+    JSON.stringify(followersPage2),
+  );
+  check(
+    "seguidor com provider publicado mostra marca pública própria",
+    allFollowerItems.some(
+      (item) => item.providerSlug === "engage-b" && item.displayName === "Engage B",
+    ),
+  );
+  check(
+    "seguidor sem perfil publicado aparece sem slug de provider",
+    allFollowerItems.some(
+      (item) => item.providerSlug === null && item.displayName === "Prestador Oculto",
+    ),
+  );
+
+  const followersInvalid = single(await anonClient.query(
+    `select public.get_public_provider_followers($1, 'cursor-adulterado', 20) as out`,
+    [providerA],
+  ));
+  check("cursor inválido volta para a primeira página", followersInvalid?.items?.length === 4);
+
+  const followersHidden = single(await anonClient.query(
+    `select public.get_public_provider_followers($1, null, 20) as out`,
+    [providerHidden],
+  ));
+  check(
+    "seguidores de provider não publicado → página vazia sem revelar",
+    followersHidden?.items?.length === 0 && followersHidden?.followerCount === 0,
+  );
+
+  await expectError(
+    "anon não executa get_account_following",
+    () => anonClient.query(`select public.get_account_following(null, 20)`),
+    "permission denied for function",
+  );
+
+  const followingUser1 = single(await rpc(user1Client, "get_account_following", [null, 20]));
+  check(
+    "lista privada seguindo traz apenas o próprio vínculo",
+    followingUser1?.items?.length === 2 &&
+      followingUser1.items.every(
+        (item) =>
+          ["engage-a", "engage-b"].includes(item.slug) && item.isPublished === true,
+      ),
+    JSON.stringify(followingUser1),
+  );
+  const followingUser2 = single(await rpc(user2Client, "get_account_following", [null, 20]));
+  check(
+    "seguindo de outra conta não vaza (só os próprios)",
+    followingUser2?.items?.length === 1 &&
+      followingUser2.items[0]?.slug === "engage-a",
+    JSON.stringify(followingUser2),
+  );
+
   console.log("\n[contadores e reconciliação]");
   await rpc(user1Client, "toggle_social_reaction", [postP2, "like"]);
   await rpc(user2Client, "toggle_social_reaction", [postP2, "like"]);
