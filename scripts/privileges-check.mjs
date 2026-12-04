@@ -196,6 +196,23 @@ const MATRIX = {
     authenticated: ["SELECT", "INSERT", "UPDATE"],
     service_role: ["ALL"],
   },
+  // Marcou Social — segurança pessoal (#103): bloqueio/silêncio da própria
+  // conta; denúncia INSERT-only (fila invisível ao cliente, #105 consome).
+  social_blocks: {
+    anon: [],
+    authenticated: ["SELECT", "INSERT", "DELETE"],
+    service_role: ["ALL"],
+  },
+  social_mutes: {
+    anon: [],
+    authenticated: ["SELECT", "INSERT", "DELETE"],
+    service_role: ["ALL"],
+  },
+  social_reports: {
+    anon: [],
+    authenticated: ["INSERT"],
+    service_role: ["ALL"],
+  },
 };
 
 const OBJECTS = Object.keys(MATRIX);

@@ -56,9 +56,9 @@ a passo, o Marcou em ambiente publicado após a Rodada 7.
 
 ---
 
-## Fase 1 — Ordem de aplicação das migrations (30 arquivos, incluindo PR #142, Storage, #170, rate limiting G2, hardening G12, fundação social_posts, engajamento #90 e listas de conexões #92)
+## Fase 1 — Ordem de aplicação das migrations (31 arquivos, incluindo PR #142, Storage, #170, rate limiting G2, hardening G12, fundação social_posts, engajamento #90, listas de conexões #92 e segurança #103)
 
-### 1.1 Inventário completo das 30 migrations na `main`
+### 1.1 Inventário completo das 31 migrations na `main`
 
 | # | Arquivo em `supabase/migrations/` | Escopo principal | Observação |
 | --- | --- | --- | --- |
@@ -92,6 +92,7 @@ a passo, o Marcou em ambiente publicado após a Rodada 7.
 | 28 | `20261129120000_social_posts.sql` | Tabelas `social_posts`/`social_post_media`, trigger de forma, RLS por dono, RPC `get_public_social_feed`, bucket privado `social-media` | Aditiva / Segurança (não ligada na UI; feed demo permanece) |
 | 29 | `20261204100000_social_engagement_schema.sql` | Engajamento social (#90): `social_follows`, `social_reactions`, `social_saves`, `social_comments` com RLS, contadores transacionais em `social_posts`, RPCs de toggle/comentários com projeção mínima e reconciliação `service_role` | Aditiva / Segurança (não ligada na UI) |
 | 30 | `20261204130000_social_follow_lists.sql` | Listas de conexões (#92): RPCs `get_public_provider_followers` (pública, cursor opaco), `get_account_following` (privada do titular), `get_social_follow_state`, helper `social_follow_allowed` (ponto único de decisão para #103); `toggle_social_follow` rederivado | Aditiva / Segurança (somente funções; nenhuma tabela criada ou alterada) |
+| 31 | `20261204140000_social_safety_blocks_mutes_reports.sql` | Segurança pessoal (#103): `social_blocks`, `social_mutes`, `social_reports` (INSERT-only, fila service_role), enforcement de bloqueio em follow/reação/comentário (policies RESTRICTIVE + RPCs), RPCs de block/mute/report idempotentes | Aditiva / Segurança |
 
 ### 1.2 Tratamento da ordem fora de sequência da PR #142 e dependências Storage
 

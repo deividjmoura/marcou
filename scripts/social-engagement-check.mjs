@@ -644,6 +644,175 @@ try {
     JSON.stringify(followingUser2),
   );
 
+  console.log("\n[segurança: bloqueio, silêncio e denúncia]");
+  await expectError(
+    "bloquear a si mesmo é recusado pela RPC",
+    () => rpc(user1Client, "block_social_account", [user1]),
+    "conta inválida",
+  );
+  await expectError(
+    "bloquear conta inexistente é recusado",
+    () => rpc(user1Client, "block_social_account", [uuid()]),
+    "conta não encontrada",
+  );
+  await expectError(
+    "insert direto de auto-bloqueio viola constraint",
+    () => user1Client.query(
+      `insert into public.social_blocks (blocker_id, blocked_id) values ($1, $1)`,
+      [user1],
+    ),
+    "social_blocks_no_self",
+  );
+
+  // user1 bloqueia ownerA (dono de providerA): follow existente some,
+  // reação e comentário em post de providerA passam a ser recusados.
+  await rpc(user1Client, "toggle_social_follow", [providerA]);
+  const block1 = single(await rpc(user1Client, "block_social_account", [ownerA]));
+  check("bloqueio idempotente confirmado", block1?.blocked === true);
+  await rpc(user1Client, "block_social_account", [ownerA]);
+  const followAfterBlock = (await user1Client.query(
+    `select count(*)::int as n from public.social_follows
+      where follower_id = $1 and provider_id = $2`,
+    [user1, providerA],
+  )).rows[0].n;
+  check("bloqueio remove follow existente entre as partes", followAfterBlock === 0);
+  await expectError(
+    "bloqueado não segue o perfil do par",
+    () => rpc(user1Client, "toggle_social_follow", [providerA]),
+    "não disponível",
+  );
+  await expectError(
+    "bloqueado não reage em publicação do par",
+    () => rpc(user1Client, "toggle_social_reaction", [postP1, "like"]),
+    "não disponível",
+  );
+  await expectError(
+    "bloqueado não comenta em publicação do par",
+    () => rpc(user1Client, "add_social_comment", [postP1, "Tentativa de comentário durante bloqueio"]),
+    "não disponível",
+  );
+  await expectError(
+    "insert direto de reação entre pares bloqueados viola RLS",
+    () => user1Client.query(
+      `insert into public.social_reactions (post_id, user_id, kind) values ($1, $2, 'like')`,
+      [postP1, user1],
+    ),
+    "row-level security",
+  );
+
+  // Par entre dois providers: ownerB bloqueia ownerA — enforcement nos dois
+  // sentidos (A não age no conteúdo de B, B não age no conteúdo de A).
+  await rpc(ownerBClient, "block_social_account", [ownerA]);
+  await expectError(
+    "bloqueio em qualquer direção impede reação (B → conteúdo de A)",
+    () => rpc(ownerBClient, "toggle_social_reaction", [postP1, "like"]),
+    "não disponível",
+  );
+  await expectError(
+    "bloqueio em qualquer direção impede reação (A → conteúdo de B)",
+    () => rpc(ownerAClient, "toggle_social_reaction", [postP2, "like"]),
+    "não disponível",
+  );
+  await rpc(ownerBClient, "unblock_social_account", [ownerA]);
+  const unblock1 = single(await rpc(user1Client, "unblock_social_account", [ownerA]));
+  check("desbloqueio devolve estado não bloqueado", unblock1?.blocked === false);
+  const reactAfterUnblock = single(await rpc(user1Client, "toggle_social_reaction", [postP1, "like"]));
+  check("após desbloqueio a reação volta a funcionar", reactAfterUnblock?.active === true);
+  await rpc(user1Client, "toggle_social_reaction", [postP1, "like"]);
+
+  // Silêncio: NÃO restringe ações do outro; é privado do próprio titular.
+  const mute1 = single(await rpc(user1Client, "mute_social_account", [ownerB]));
+  check("silêncio confirmado", mute1?.muted === true);
+  await rpc(user1Client, "mute_social_account", [ownerB]);
+  const reactWhileMuted = single(await rpc(user1Client, "toggle_social_reaction", [postP2, "like"]));
+  check("silêncio não restringe ações do silenciado (contrato)", reactWhileMuted?.active === true);
+  await rpc(user1Client, "toggle_social_reaction", [postP2, "like"]);
+  const mutesOfUser1AsUser2 = (await user2Client.query(
+    `select count(*)::int as n from public.social_mutes`,
+  )).rows[0].n;
+  check("silêncios de outra conta são invisíveis por RLS", mutesOfUser1AsUser2 === 0);
+  await expectError(
+    "silenciar a si mesmo é recusado",
+    () => rpc(user1Client, "mute_social_account", [user1]),
+    "conta inválida",
+  );
+  const unmute1 = single(await rpc(user1Client, "unmute_social_account", [ownerB]));
+  check("remoção do silêncio confirmada", unmute1?.muted === false);
+
+  // Denúncia: única por (denunciante, post); anonimato por construção.
+  await expectError(
+    "denúncia de rascunho é recusada",
+    () => rpc(user1Client, "report_social_post", [postDraft, "spam", null]),
+    "não disponível",
+  );
+  await expectError(
+    "motivo fora do catálogo é recusado",
+    () => rpc(user1Client, "report_social_post", [postP2, "nao-gosto", null]),
+    "motivo de denúncia não suportado",
+  );
+  await expectError(
+    "detalhes acima de 500 caracteres são recusados",
+    () => rpc(user1Client, "report_social_post", [postP2, "spam", "x".repeat(501)]),
+    "entre 1 e 500",
+  );
+  const report1 = single(await rpc(user1Client, "report_social_post", [postP2, "spam", "Conteúdo repetido várias vezes hoje"]));
+  check(
+    "denúncia criada com confirmação",
+    typeof report1?.reportId === "string" && report1?.alreadyReported === false,
+    JSON.stringify(report1),
+  );
+  const report2 = single(await rpc(user2Client, "report_social_post", [postP2, "harassment", null]));
+  const reportDup = single(await rpc(user1Client, "report_social_post", [postP2, "spam", null]));
+  check(
+    "denúncia repetida é idempotente (mesmo id, sem segunda linha)",
+    reportDup?.alreadyReported === true && reportDup?.reportId === report1?.reportId,
+    JSON.stringify(reportDup),
+  );
+  const reportRow = (await db.query(
+    `select reported_provider_id, reporter_id, status from public.social_reports
+      where id = $1`,
+    [report1?.reportId],
+  )).rows[0];
+  check(
+    "provider denunciado derivado no servidor",
+    reportRow?.reported_provider_id === providerB && reportRow?.status === "open",
+    JSON.stringify(reportRow),
+  );
+  check("denunciante de outra denúncia é independente", report2?.reportId !== report1?.reportId);
+  const totalReports = (await db.query(
+    `select count(*)::int as n from public.social_reports where post_id = $1`,
+    [postP2],
+  )).rows[0].n;
+  check("uma denúncia por usuário/post (duas contas, duas linhas)", totalReports === 2);
+
+  await expectError(
+    "authenticated não lê a fila de denúncias",
+    () => user1Client.query(`select count(*) from public.social_reports`),
+    "permission denied for table",
+  );
+  await expectError(
+    "anon não cria denúncia",
+    () => anonClient.query(`select public.report_social_post($1, 'spam', null)`, [postP2]),
+    "permission denied for function",
+  );
+  await expectError(
+    "anon não insere denúncia direta",
+    () => anonClient.query(
+      `insert into public.social_reports (reporter_id, post_id, reason) values ($1, $2, 'spam')`,
+      [user1, postP2],
+    ),
+    "permission denied for table",
+  );
+  const queueView = (await serviceClient.query(
+    `select reporter_id, status, reason from public.social_reports order by created_at`,
+  )).rows;
+  check(
+    "fila de denúncias exclusiva de service_role (2 abertas)",
+    queueView.length === 2 &&
+      queueView.every((row) => row.status === "open"),
+    JSON.stringify(queueView),
+  );
+
   console.log("\n[contadores e reconciliação]");
   await rpc(user1Client, "toggle_social_reaction", [postP2, "like"]);
   await rpc(user2Client, "toggle_social_reaction", [postP2, "like"]);
