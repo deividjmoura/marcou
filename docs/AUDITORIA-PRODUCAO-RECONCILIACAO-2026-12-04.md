@@ -4,7 +4,7 @@
 
 **NO-GO para aplicar migrations 26–29 em PRODUÇÃO.** A auditoria foi somente de leitura. Foram consultados o histórico de migrations e metadados/schema do banco de PRODUÇÃO. Nenhuma migration foi aplicada, nenhum registro foi alterado, nenhuma tabela/policy/bucket foi removida ou criada e nenhuma configuração foi modificada.
 
-Projeto consultado: `Marcou` — ref `peornypgltuueubmsucm`, região `sa-east-1`, status observado `ACTIVE_HEALTHY`. **Classificação corrigida e confirmada pelo responsável em 04/12/2026: PRODUÇÃO.** A tarefa anterior classificou incorretamente essa ref como STAGING; a classificação desta auditoria foi corrigida.
+Projeto consultado: `Marcou` — ref `peornypgltuueubmsucm`, região `sa-east-1`, status observado `ACTIVE_HEALTHY`. **Classificação operacional corrigida em 04/12/2026: provavelmente PRODUÇÃO, conforme informado pelo responsável; tratar como produção por segurança.** A tarefa anterior classificou incorretamente essa ref como STAGING; a classificação desta auditoria foi corrigida.
 
 Commit de referência: `2023786e3cf21f6b275a123a018abf0ce0fed1ee` (HEAD de `main` durante a coleta). Coleta: 2026-12-04, aproximadamente 01:10 BRT.
 
