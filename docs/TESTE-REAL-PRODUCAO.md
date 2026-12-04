@@ -658,3 +658,10 @@ ajustes pendentes) nas issues correspondentes:
 
 Somente após o fechamento da validação em produção e aprovação explícita do
 responsável deve ser criada tag ou GitHub Release (ver `AGENTS.md`).
+
+
+## Adendo de segurança — auditoria STAGING 2026-12-04
+
+A tarefa de reconciliação identificou o projeto `peornypgltuueubmsucm` como STAGING. Este documento também rotulava essa mesma ref como produção em trechos anteriores. **Resolver formalmente essa divergência de identificação antes de qualquer operação real.** Até lá, não usar este documento como autorização para executar ações nesse projeto.
+
+O parecer da auditoria de STAGING é **NO-GO**: histórico remoto contém cinco entradas para 29 migrations da main, com uma migration legada de hardening sem arquivo correspondente; a migration de autorização de replay de reservas não está aplicada; e as migrations 26–29 estão ausentes. Nenhuma ação em produção foi executada. Evidências em [AUDITORIA-STAGING-RECONCILIACAO-2026-12-04.md](AUDITORIA-STAGING-RECONCILIACAO-2026-12-04.md).
