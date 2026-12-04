@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   generateSlots,
   localToUtc,
@@ -27,6 +27,23 @@ const timing = { durationMinutes: 60, bufferMinutes: 0 };
 /** 2026-12-01 é uma terça-feira. */
 const TUESDAY = "2026-12-01";
 const TUESDAY_09_TO_12 = [rule(2, 9 * 60, 12 * 60)];
+
+/**
+ * Os fixtures usam datas fixas de calendário. Congelar o relógio para um
+ * instante anterior a elas torna a suíte determinística: sem isso, o filtro
+ * "slot no passado" de `generateSlots` descarta os fixtures quando a semana
+ * fixada vence (aconteceu em 04/12/2026). O filtro em si continua exercido
+ * explicitamente no caso "não gera slot no passado nem antes da antecedência".
+ */
+const NOW = date("2026-11-30T10:00:00.000Z");
+
+beforeAll(() => {
+  vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
+});
+
+afterAll(() => {
+  vi.useRealTimers();
+});
 
 describe("localToUtc", () => {
   it("converte horário local do prestador para UTC", () => {

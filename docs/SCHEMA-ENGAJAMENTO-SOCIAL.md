@@ -124,18 +124,16 @@ Os triggers caem junto com as tabelas; nenhuma tabela legada é alterada.
 - Harnesses sem relação de data que aplicam todas as migrations, incluindo a
   nova: `identity` 32/0, `discovery` 40/0, `calendar` 119/0, `rate-limit` 30/0.
 - `npm run lint` (0 erros), `npm run typecheck` (0 erros),
-  `npm run audit` (0 falhas), `npm run build` (sucesso), suíte Vitest (583
-  passando; 6 falhas **pré-existentes** em
-  `src/domain/bookings/availability.test.ts` e nos harnesses com datas fixas
-  `2026-12-01..04` — `db-check`, `social-foundation` 51/1 e
-  `booking-concurrency` 18/7 — reproduzidas na `main` limpa sem este diff;
-  causa: datas que eram futuras quando escritas e venceram em 04/12/2026).
+  `npm run audit` (0 falhas), `npm run build` (sucesso) e suíte Vitest
+  completa (69 arquivos / 589 testes). A sensibilidade a datas que derrubava
+  `availability.test.ts` e os harnesses `db-check`, `social-foundation-check`
+  e `booking-concurrency` (datas fixas `2026-12-01..29` vencidas em
+  04/12/2026) foi corrigida em commit separado `test(booking)` nesta mesma
+  PR; a cadeia `npm run test:db` fecha 100% verde com os 10 harnesses.
 
 ## 8. Pendências do responsável
 
 - Aplicar esta migration em staging/produção quando aprovada (runbook em
   [`TESTE-REAL-PRODUCAO.md`](TESTE-REAL-PRODUCAO.md) §1, entrada 29).
-- Corrigir a sensibilidade a datas dos testes de disponibilidade/db-check
-  (fora do escopo desta PR; pertence à área de bookings).
 - Decidir o ritmo das RPCs de engajamento na UI (#93) após a #84 (pipeline de
   mídia) da Frente A liberar a #91.

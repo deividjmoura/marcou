@@ -9,6 +9,10 @@ Toda Pull Request com mudanças relevantes deve atualizar a seção `## [Unrelea
 
 ## [Unreleased]
 
+### Corrigido
+
+- Testes e harnesses de banco deixam de depender do calendário real: `src/domain/bookings/availability.test.ts` congela o relógio (`vi.useFakeTimers` restrito a `Date`) e os harnesses `db-check`, `booking-concurrency` e `social-foundation-check` passam a derivar as datas das reservas da terça seguinte à execução (sempre ≥ amanhã). As datas fixas de 2026-12-01..29 eram futuras quando escritas e venceram em 04/12/2026, derrubando a suíte de disponibilidade e os três harnesses com `slot_in_the_past` (o que interrompia a cadeia `npm run test:db` antes dos harnesses seguintes). Com a correção, `test:db` fecha 100% verde (10 harnesses) e a suíte Vitest completa passa (69 arquivos / 589 testes).
+
 ### Adicionado
 
 - Schema de engajamento do Marcou Social (Issue #90, local, sem aplicar em remoto): migration `20261204100000_social_engagement_schema.sql` com `social_follows`, `social_reactions`, `social_saves` e `social_comments` (RLS por `auth.uid()`, sem política para `anon`), contadores transacionais `like_count`/`comment_count` em `social_posts` mantidos por trigger, RPCs idempotentes `toggle_social_reaction`, `toggle_social_save`, `toggle_social_follow`, `add_social_comment`, `remove_social_comment`, RPC pública `get_public_social_comments` com projeção mínima (sem userId/telefone/estado interno; cursor inválido → primeira página; post indisponível → página vazia) e `recalculate_social_post_counters` exclusiva de `service_role`. Exclusão de comentário é lógica e auditável (`removed_by_user`/`removed_by_moderation`, sem revert pelo autor). Matriz de `privileges-check` e allowlists de `rls-isolation-check` atualizadas; novo harness `scripts/social-engagement-check.mjs` (52 verificações) encadeado em `npm run test:db`. Contrato e rollback em `docs/SCHEMA-ENGAJAMENTO-SOCIAL.md`. Nenhuma coluna existente alterada ou removida; feed demo e UI social permanecem inalterados.

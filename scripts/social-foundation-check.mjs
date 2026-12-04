@@ -125,6 +125,23 @@ try {
   }
 
   const uuid = () => crypto.randomUUID();
+
+  // Datas relativas ao dia da execução (terça seguinte, sempre ≥ amanhã):
+  // datas fixas venceram quando a semana original passou e derrubaram o
+  // harness com slot_in_the_past.
+  const nextTuesdayIso = (minDaysAhead = 1) => {
+    const day = new Date();
+    day.setUTCDate(day.getUTCDate() + minDaysAhead);
+    while (day.getUTCDay() !== 2) day.setUTCDate(day.getUTCDate() + 1);
+    return day.toISOString().slice(0, 10);
+  };
+  const addIsoDays = (isoDate, days) => {
+    const day = new Date(`${isoDate}T00:00:00Z`);
+    day.setUTCDate(day.getUTCDate() + days);
+    return day.toISOString().slice(0, 10);
+  };
+  const scheduleDate = nextTuesdayIso();
+  const scheduleEnd = addIsoDays(scheduleDate, 1);
   const ownerA = uuid();
   const ownerB = uuid();
   const ownerC = uuid();
@@ -736,7 +753,7 @@ try {
       `select * from public.create_booking(
          'social-prov-a',
          $1::uuid,
-         '2026-12-01T12:00:00Z'::timestamptz,
+         '${scheduleDate}T12:00:00Z'::timestamptz,
          'Cliente ACL',
          '47999999999',
          $2
@@ -978,8 +995,8 @@ try {
   );
   const schedule = await anonClient.query(
     `select public.get_provider_schedule(
-       'social-prov-a', $1::uuid, '2026-12-01'::date,
-       '2026-12-01T00:00:00Z'::timestamptz, '2026-12-02T00:00:00Z'::timestamptz
+       'social-prov-a', $1::uuid, '${scheduleDate}'::date,
+       '${scheduleDate}T00:00:00Z'::timestamptz, '${scheduleEnd}T00:00:00Z'::timestamptz
      ) as value`,
     [serviceA],
   );

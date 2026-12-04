@@ -21,13 +21,15 @@
   `privileges-check` (before/after) conforme o contrato, `rls-isolation` 81/81,
   `identity` 32/0, `discovery` 40/0, `calendar` 119/0, `rate-limit` 30/0,
   lint 0 erros, typecheck 0 erros, `audit` 0 falhas e build com sucesso.
-- **Regressão pré-existente na `main` (não desta PR), reproduzida na `main`
-  limpa:** testes com datas fixas `2026-12-01..04` venceram em 04/12/2026 —
-  `src/domain/bookings/availability.test.ts` (6 falhas),
-  `scripts/db-check.mjs` (`slot_in_the_past`, interrompe a cadeia
-  `npm run test:db`), `social-foundation-check` (51/1) e
-  `booking-concurrency` (18/7). Correção pertence à área de bookings;
-  a cadeia completa volta a ser obrigatória assim que a data for corrigida.
+- **Regressão da `main` por datas fixas vencidas — diagnosticada e corrigida
+  nesta rodada (commit separado `test(booking)`):** testes com datas fixas
+  `2026-12-01..29` venceram em 04/12/2026 e derrubavam
+  `src/domain/bookings/availability.test.ts` (6 falhas) e os harnesses
+  `db-check` (`slot_in_the_past`, interrompendo a cadeia `npm run test:db`),
+  `social-foundation-check` e `booking-concurrency`. Correção determinística
+  (relógio congelado no teste; datas relativas à terça seguinte nos
+  harnesses) restaura a cadeia completa: `test:db` com 10 harnesses verde
+  (141+70+52+32+40+25+119+matriz+81+30) e Vitest 69 arquivos / 589 testes.
 - Nenhuma migration foi aplicada remotamente e nenhuma configuração de
   Supabase, Netlify ou produção foi alterada.
 
