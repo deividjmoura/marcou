@@ -32,6 +32,11 @@
   (141+70+52+32+40+25+119+matriz+81+30) e Vitest 69 arquivos / 589 testes.
 - Nenhuma migration foi aplicada remotamente e nenhuma configuração de
   Supabase, Netlify ou produção foi alterada.
+- **Release `v0.3.0`:** versão bumpada em `package.json`/`package-lock.json`
+  e notas em `docs/RELEASE-NOTES-2026-12-04-v0.3.0.md` incluídas na própria
+  PR #195; tag e GitHub Release criadas pelo agente após o merge (autorização
+  explícita do responsável nesta sessão). Sem deploy manual e sem migrations
+  aplicadas.
 
 ## Google Calendar — Issue #29 — 25/11/2026
 

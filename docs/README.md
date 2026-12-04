@@ -67,6 +67,7 @@
 | Documento | Objetivo |
 | --- | --- |
 | [`RELEASE-NOTES-2026-11-29.md`](RELEASE-NOTES-2026-11-29.md) | Notas da `v0.1.0` (publicada): destaques, migrations, checklist e limitações. |
+| [`RELEASE-NOTES-2026-12-04-v0.3.0.md`](RELEASE-NOTES-2026-12-04-v0.3.0.md) | Notas da `v0.3.0` (publicada): schema de engajamento social (#90), correção de datas e checklist pós-publicação. |
 
 ## Decisões (ADRs)
 
