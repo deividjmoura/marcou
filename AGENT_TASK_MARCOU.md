@@ -314,3 +314,30 @@ ambiente remoto, deploy ou configuração foi alterado por esta limpeza.
 - Nenhuma migration aplicada remotamente, segredo/permissão/OAuth/SMTP alterado,
   serviço externo adicionado, merge, tag ou release. Staging Storage/CDN/JWT,
   inspeção visual responsiva e orçamento no runtime Netlify permanecem pendentes.
+
+### Continuação da Frente B — revisão adversarial do OCR (04/12/2026)
+
+- #201 recebe proteção adicional no ciclo de vida do worker: encerramento
+  limitado a 1 s, erro sanitizado e admissão em quarentena até saída confirmada
+  quando a parada falha. Não se libera um worker substituto enquanto o anterior
+  puder continuar vivo. Diagnósticos tardios não viram erro bruto não tratado.
+- Regressão reproduzida antes da correção: teste de falha em `terminate()`
+  recebia diagnóstico bruto. Nova suíte determinística tem 11 casos de timeout,
+  inicialização, concorrência/admissão, protocolo/saída/erros e recuperação;
+  testes de OCR real em imagens permanecem passando.
+- Validação local adicional: 82 arquivos / 679 testes; cobertura statements
+  59.30%, branches 48.38%, funções 54.42%, linhas 61.65%. Lint 0 erros/10 avisos,
+  typecheck/audit/changelog/build aprovados; 31 migrations, digest inalterado.
+- **Falha intermitente externa ao diff identificada:** primeira suíte DB desta
+  rodada terminou 24/25 no harness booking-concurrency (mesma chave entre duas
+  contas: veio `forbidden` em vez de `slot_unavailable`). Harness idêntico à main,
+  aplicando só sete migrations legadas, sem mídia/social nova. Execução isolada
+  seguinte 25/25; repetição da cadeia completa sequencial com os 11 harnesses
+  aprovada. A falha não foi apagada nem as asserções relaxadas: issue #202 aberta
+  para Frente A tornar a sobreposição/contrato determinísticos. Engine e harness
+  de booking não alterados por esta continuação.
+- Contrato de integração registrado também na #91; nova CI de #201 será
+  conferida após o push. Evidências finais ficam na própria PR/issues.
+- Sem migration remota, scheduler, alteração de segredo/configuração, merge,
+  tag ou release. Não recomenda release enquanto a entrega não for integrada
+  e o risco de flakiness conhecido e o aceite conjunto não forem resolvidos.
