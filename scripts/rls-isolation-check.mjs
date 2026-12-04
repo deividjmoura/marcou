@@ -71,8 +71,10 @@ const PERMISSIVE_SELECT_ALLOWLIST = ["legal_documents"];
 const ANON_EXECUTE_ALLOWLIST = [
   "get_provider_schedule",
   "get_public_provider_discovery",
+  "get_public_provider_followers",
   "get_public_social_comments",
   "get_public_social_feed",
+  "get_social_follow_state",
   "is_public_feature_enabled",
 ].sort();
 
@@ -82,6 +84,7 @@ const AUTHENTICATED_EXECUTE_ALLOWLIST = [
   "add_social_comment",
   "booking_counterparty_phone",
   "create_booking",
+  "get_account_following",
   "get_pending_legal_documents",
   "get_preferred_mode",
   "has_current_legal_acceptances",
@@ -92,6 +95,7 @@ const AUTHENTICATED_EXECUTE_ALLOWLIST = [
   "record_legal_acceptances",
   "remove_social_comment",
   "set_preferred_mode",
+  "social_follow_allowed",
   "social_post_is_engageable",
   "toggle_social_follow",
   "toggle_social_reaction",
