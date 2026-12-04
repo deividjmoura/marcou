@@ -102,7 +102,7 @@ Os testes funcionais de rate limit, RPCs legais, Storage, social, RLS entre usu�
 | Migration 28 / social posts e Storage | **Não executado** — tabelas/bucket ausentes |
 | Migration 29 / engajamento | **Não executado** — tabelas/RPCs ausentes |
 | Testes locais `test:db` | **Bloqueado** — clone indisponível por DNS |
-| Produção | **Não executado**, conforme restrição |
+| Acesso à produção | **Somente leitura** — histórico e metadados/schema consultados; nenhuma escrita ou migration aplicada |
 
 ## 6. Variáveis e flags
 
@@ -114,7 +114,7 @@ Nenhum valor de segredo foi consultado ou incluído neste relatório.
 
 ## 7. Plano seguro de desbloqueio
 
-1. Identificar e obter confirmação explícita do responsável sobre uma ref Supabase separada de PRODUÇÃO. Até isso ocorrer, não há produção confirmado e nenhum teste remoto com escrita pode ser realizado.
+1. Identificar e obter confirmação explícita do responsável sobre uma ref Supabase separada de PRODUÇÃO. Até isso ocorrer, não há STAGING confirmado e nenhum teste remoto com escrita pode ser realizado.
 2. Recuperar o arquivo SQL exato que originou a entrada remota `20261116030651 / 20261116030700_harden_security_definer_grants`, ou uma evidência de auditoria que prove sua origem e intenção. Não criar registro manual nem editar o histórico.
 3. Comparar o conteúdo remoto de cada migration aplicada com o arquivo exato que foi executado, especialmente #2, #3, #4 e o hardening legado.
 4. Resolver a divergência da migration #5: verificar por que a função remota não contém as verificações de autorização que a migration atual exige. Não corrigir via SQL Editor; primeiro reconstruir a sequência oficial e o plano de migração.
