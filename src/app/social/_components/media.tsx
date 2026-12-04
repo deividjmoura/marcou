@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { PostImage } from "./post-image";
 import styles from "../social.module.css";
 import { SOCIAL_ASPECT_CLASS } from "@/lib/social/kinds";
 import type { SocialMedia, SocialPost } from "@/lib/social/types";
@@ -19,13 +19,11 @@ interface MediaProps {
 export function PostMedia({ media, priority = false, sizes }: MediaProps) {
   return (
     <figure className={`${styles.mediaFrame} ${styles[SOCIAL_ASPECT_CLASS[media.aspect]]}`}>
-      <Image
+      <PostImage
         src={media.url}
         alt={media.alt}
-        fill
         sizes={sizes ?? "(min-width: 960px) 640px, 100vw"}
         priority={priority}
-        unoptimized
       />
     </figure>
   );
@@ -38,11 +36,11 @@ export function BeforeAfterMedia({ post }: { post: SocialPost }) {
   return (
     <div className={styles.beforeAfter} role="group" aria-label="Comparação antes e depois">
       <figure className={styles.baPane}>
-        <Image src={before.url} alt={before.alt} fill sizes="(min-width: 960px) 320px, 50vw" unoptimized />
+        <PostImage src={before.url} alt={before.alt} sizes="(min-width: 960px) 320px, 50vw" />
         <figcaption className={styles.baLabel}>Antes</figcaption>
       </figure>
       <figure className={styles.baPane}>
-        <Image src={after.url} alt={after.alt} fill sizes="(min-width: 960px) 320px, 50vw" unoptimized />
+        <PostImage src={after.url} alt={after.alt} sizes="(min-width: 960px) 320px, 50vw" />
         <figcaption className={styles.baLabel}>Depois</figcaption>
       </figure>
     </div>

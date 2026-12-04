@@ -513,3 +513,18 @@ export async function getPublicPostMediaUrl(postId: string, position: number): P
     return null;
   }
 }
+
+/** #91 creates drafts; this read gate never creates or publishes one implicitly. */
+export async function getPostMediaDraft(postId: string): Promise<"ready" | "unavailable" | "sign_in" | "not_found"> {
+  if (!backendDecision().enabled || !isSupabaseConfigured()) return "unavailable";
+  if (!isUuid(postId)) return "not_found";
+  try {
+    const { createClient } = await import("@/lib/supabase/server");
+    const client = await createClient();
+    const { data: { user }, error: authError } = await client.auth.getUser();
+    if (authError || !user) return "sign_in";
+    const { data, error } = await client.from("social_posts").select("id, status").eq("id", postId).maybeSingle();
+    if (error) return "unavailable";
+    return data?.status === "draft" ? "ready" : "not_found";
+  } catch { return "unavailable"; }
+}

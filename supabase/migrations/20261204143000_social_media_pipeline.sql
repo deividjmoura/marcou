@@ -11,6 +11,8 @@ create table public.social_media_objects (
   created_at timestamptz not null default now(),
   primary key (bucket_id, storage_path)
 );
+create index social_media_objects_leases_idx on public.social_media_objects(post_id, created_at) where state = 'staging';
+create index social_post_media_storage_path_idx on public.social_post_media(storage_path);
 alter table public.social_media_objects enable row level security;
 revoke all on public.social_media_objects from public, anon, authenticated;
 grant all on public.social_media_objects to service_role;
@@ -69,6 +71,8 @@ begin
       where bucket_id = 'service-images' and storage_path = v_item->>'path'
       and post_id = p_post and created_at > now() - interval '1 hour' for update;
     if v_state is distinct from 'staging' then raise exception 'media_lease_invalid'; end if;
+    if (v_item->>'path') not like 'providers/' || v_provider || '/posts/' || p_post || '/%' then raise exception 'media_path'; end if;
+    if jsonb_typeof(v_item->'width') is distinct from 'number' or jsonb_typeof(v_item->'height') is distinct from 'number' then raise exception 'media_dimensions'; end if;
     if (v_item->>'width')::int not between 240 and 2400 or (v_item->>'height')::int not between 240 and 2400 then
       raise exception 'media_dimensions';
     end if;
@@ -108,7 +112,7 @@ begin
   end if;
   return new;
 end $$;
-revoke execute on function public.fence_social_media_deletion() from public, anon, authenticated;
+revoke execute on function public.fence_social_media_deletion() from public, anon, authenticated, service_role;
 create trigger social_media_deletion_fence before insert or update on public.social_post_media
   for each row execute function public.fence_social_media_deletion();
 

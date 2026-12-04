@@ -36,7 +36,7 @@
 | [`BOOKING-OPS.md`](BOOKING-OPS.md) | Matriz operacional de jobs, políticas e checklist. |
 | [`BOOKING-EXPIRATION-SCHEDULER.md`](BOOKING-EXPIRATION-SCHEDULER.md) | Scheduler de expiração (desligado por padrão). |
 | [`NOTIFICACOES.md`](NOTIFICACOES.md) | Matriz evento × destinatário × canal e preferências. |
-| [`MIDIA-SERVICOS.md`](MIDIA-SERVICOS.md) | Imagens de serviços e avatar: validação, Storage, RLS. |
+| [`MIDIA-SERVICOS.md`](MIDIA-SERVICOS.md) | Serviços/avatar e posts: Storage, OCR local obrigatório, RLS, leases e reconciliação interna. |
 | [`CALENDAR-INTEGRATION.md`](CALENDAR-INTEGRATION.md) | Integração Google Calendar (feature flag, worker, fencing). |
 | [`IDENTITY.md`](IDENTITY.md) | Identidade, sessão, origens confiáveis e recuperação de senha. |
 | [`DISCOVERY-TAXONOMY.md`](DISCOVERY-TAXONOMY.md) | Taxonomia de descoberta e áreas de atendimento. |

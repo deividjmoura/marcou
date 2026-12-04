@@ -1,3 +1,8 @@
+import "server-only";
+
+// Posts add a mandatory byte-aware inspection below. The legacy hook remains
+// unchanged/permissive for avatar, cover and service (coordination with #199).
+
 /**
  * Pipeline unificado de mídia (Issue #84).
  *
@@ -278,16 +283,20 @@ export async function uploadPostMedia(postId: string, files: File[], alternative
   if (authError || !user) throw new Error("Entre na sua conta para enviar imagens.");
   // Authorization before any expensive decoding/OCR; never trust a client provider id.
   const { data: post, error: postError } = await supabase.from("social_posts")
-    .select("id, kind, status, providers!inner(owner_id)").eq("id", postId).maybeSingle();
+    .select("id, provider_id, kind, status, providers!inner(owner_id)").eq("id", postId).maybeSingle();
   if (postError || !post || post.status !== "draft") throw new Error("Rascunho não encontrado.");
   if (post.kind === "before_after" && files.length !== 2) throw new Error("Envie exatamente duas imagens.");
 
-  const { preparePostImage } = await import("@/lib/social/media-inspection");
+  const { inspectRecognizedText } = await import("@/lib/social/media-policy");
+  for (const alternative of alternatives) {
+    const inspection = inspectRecognizedText(alternative);
+    if (!inspection.approved) return inspection;
+  }
   const { logEvent } = await import("./log");
   const prepared: import("@/lib/social/media-inspection").PreparedPostImage[] = [];
   // Inspect the whole batch before uploading even its first object.
   for (const file of files) {
-    const result = await preparePostImage(file);
+    const result = await runPostMediaInspection(file);
     if (!result.inspection.approved || !result.image) {
       const reason = result.inspection.approved ? "inspection_unavailable" : result.inspection.reason;
       logEvent("warn", "social_media_held", { reason });
@@ -303,7 +312,7 @@ export async function uploadPostMedia(postId: string, files: File[], alternative
   if (reserveError || !Array.isArray(paths) || paths.length !== files.length || paths.some((p) => typeof p !== "string")) {
     throw new Error("Não foi possível reservar o envio. Tente novamente.");
   }
-  let linked = false;
+  let bindingAttempted = false;
   try {
     for (let index = 0; index < prepared.length; index++) {
       const { error } = await admin.storage.from("service-images").upload(paths[index], prepared[index].bytes, {
@@ -311,24 +320,30 @@ export async function uploadPostMedia(postId: string, files: File[], alternative
       });
       if (error) throw new Error("Falha ao enviar a imagem.");
     }
+    bindingAttempted = true;
     const { data: previous, error } = await admin.rpc("attach_social_media", {
       p_actor: user.id, p_post: postId,
       p_media: prepared.map((image, i) => ({ path: paths[i], width: image.width, height: image.height,
         aspect: image.aspect, alt: alternatives[i].trim() })),
     });
     if (error) throw new Error("Falha ao vincular as imagens.");
-    linked = true;
     // Legacy private objects are handled by reconciliation; never guess their bucket.
-    const old = Array.isArray(previous) ? previous.filter((p): p is string => typeof p === "string" && p.startsWith("providers/")) : [];
-    let cleanupWarning = false;
+    // Existing rows predate inspection and may contain arbitrary paths. Never
+    // let a forged old reference turn this cleanup into a privileged delete.
+    const prefix = `providers/${post.provider_id}/posts/${postId}/`;
+    const old = Array.isArray(previous) ? previous.filter((p): p is string => typeof p === "string" && p.startsWith(prefix) &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.webp$/.test(p.slice(prefix.length))) : [];
+    let cleanupWarning = Array.isArray(previous) && previous.length > old.length;
     if (old.length) {
-      const { error: cleanupError } = await admin.storage.from("service-images").remove(old);
-      cleanupWarning = Boolean(cleanupError);
+      const { error: cleanupError } = await admin.storage.from("service-images").remove(old).catch(() => ({ error: true }));
+      cleanupWarning = cleanupWarning || Boolean(cleanupError);
     }
     logEvent("info", "social_media_attached", { count: prepared.length, cleanupWarning });
     return { approved: true, cleanupWarning };
   } catch {
-    if (!linked) await admin.storage.from("service-images").remove(paths).catch(() => undefined);
+    // A lost RPC response may hide a committed attachment. Never delete those
+    // objects speculatively: reconciliation will decide from actual references.
+    if (!bindingAttempted) await admin.storage.from("service-images").remove(paths).catch(() => undefined);
     logEvent("warn", "social_media_upload_failed");
     throw new Error("Não foi possível concluir o envio. Tente novamente.");
   }
@@ -344,4 +359,10 @@ export async function removePostMedia(postId: string): Promise<void> {
   const { socialMediaAdmin } = await import("@/lib/social/media-admin");
   const { error: removeError } = await socialMediaAdmin().rpc("clear_social_media", { p_actor: user.id, p_post: postId });
   if (removeError) throw new Error("Não foi possível remover as imagens.");
+}
+
+/** Byte-aware posts hook; cannot be replaced by the permissive legacy setter. */
+export async function runPostMediaInspection(file: File) {
+  const { preparePostImage } = await import("@/lib/social/media-inspection");
+  return preparePostImage(file);
 }

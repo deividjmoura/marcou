@@ -8,6 +8,7 @@ const PRIVATE_CACHE_HEADERS = [
 ];
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  experimental: { serverActions: { bodySizeLimit: "21mb" } },
   serverExternalPackages: ["tesseract.js", "tesseract.js-core", "sharp"],
   // Apenas o servidor de desenvolvimento usa esta lista: o preview do ambiente
   // roda o Next atrás de um proxy (host `*.e2b.app`) e, sem isso, os assets do
