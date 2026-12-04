@@ -18,6 +18,8 @@ a passo, o Marcou em ambiente publicado após a Rodada 7.
 
 ## Regras de segurança antes de começar
 
+> **Identificação confirmada em 04/12/2026:** `peornypgltuueubmsucm` (`sa-east-1`) é o projeto Supabase de **PRODUÇÃO**. Não há projeto STAGING separado identificado nesta documentação. A validação prévia em staging só poderá ocorrer depois que o responsável confirmar uma ref distinta. Consulte `docs/AMBIENTES-SUPABASE.md`.
+
 1. **Staging antes de produção:** sempre valide migrations, variáveis e schedulers
    em um projeto Supabase de staging separado antes de tocar a produção
    (`peornypgltuueubmsucm`).
