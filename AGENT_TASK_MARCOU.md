@@ -58,6 +58,31 @@
 - Nenhuma migration foi aplicada remotamente e nenhuma configuração de
   Supabase, Netlify ou produção foi alterada.
 
+## Marcou Social — segurança pessoal (Issue #103) — 04/12/2026
+
+- PR #196 (#92, listas de conexões) mergeada com autorização do responsável
+  (`main` = `4c549c3`).
+- Migration `20261204140000_social_safety_blocks_mutes_reports.sql`:
+  `social_blocks`/`social_mutes` direcionais (RLS do próprio titular) e
+  `social_reports` INSERT-only (fila invisível ao cliente, exclusiva de
+  `service_role`; unique por denunciante/post; referência ao provider
+  preservada se o post sumir). Bloqueio aplicado no servidor: policies
+  RESTRICTIVE de INSERT em reações/comentários (AND com as permissive —
+  via direta de tabela também recusa), `social_follow_allowed` com
+  verificação nos dois sentidos e mensagens de recusa idênticas às de post
+  indisponível. Bloquear remove follows entre as partes; nunca altera
+  reserva ativa. Silêncio não restringe ações do outro.
+- Correções expostas pelo próprio harness: gap de RLS na via direta de
+  tabela (corrigido com `social_post_pair_blocked` definer), erro de
+  composição de policies (permissive → restrictive) e bug de
+  `coalesce(p_details, '')` violando o CHECK de detalhes.
+- Validação local: harness de engajamento 94/94, `test:db` completo verde
+  (10 harnesses), Vitest 71 arquivos / 599 testes, lint/typecheck/audit 0
+  falhas, build ok. Rate limiting de denúncias = #104 (lacuna conhecida);
+  fila/casos/console = #105/#108; filtragem de leitura = #94/#95.
+- Nenhuma migration foi aplicada remotamente e nenhuma configuração de
+  Supabase, Netlify ou produção foi alterada.
+
 ## Google Calendar — Issue #29 — 25/11/2026
 
 - Branch `arena/9e68c2bb-marcou` integra `feat/29-google-calendar-sync`
