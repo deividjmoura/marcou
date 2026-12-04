@@ -85,7 +85,10 @@ export function SocialPostCard({
             label="Compartilhar"
           />
           <span className={styles.actionSpacer} />
-          <Link className={styles.action} href={socialProfileHref(post.author.slug)}>
+          <Link
+            className={`${styles.action} ${styles.actionQuiet}`}
+            href={socialProfileHref(post.author.slug)}
+          >
             Conhecer o profissional
           </Link>
         </div>

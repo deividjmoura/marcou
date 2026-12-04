@@ -38,7 +38,10 @@
   font-weight: 600;
   letter-spacing: -0.8px;
   color: var(--ds-color-text-primary);
+  transition: color 120ms ease;
 }
+
+.brand:hover { color: var(--ds-color-brand-strong); }
 
 .brandTag {
   font-family: var(--ds-font-sans);
@@ -57,6 +60,7 @@
   border: 1px solid var(--ds-color-border);
   border-radius: var(--ds-radius-pill);
   background: var(--ds-color-surface-default);
+  box-shadow: var(--ds-shadow-card);
 }
 
 .navLink {
@@ -69,9 +73,13 @@
   font-size: 13px;
   font-weight: 700;
   white-space: nowrap;
+  transition: background 120ms ease, color 120ms ease;
 }
 
-.navLink:hover { color: var(--ds-color-text-primary); }
+.navLink:hover {
+  color: var(--ds-color-text-primary);
+  background: var(--ds-color-surface-muted);
+}
 
 .navLinkActive {
   background: var(--ds-color-text-primary);
@@ -183,7 +191,8 @@
 }
 
 .heroStat strong {
-  font-size: 15px;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
   color: var(--ds-color-text-primary);
 }
 
@@ -244,6 +253,7 @@
   border: 1px solid var(--ds-color-border);
   border-radius: var(--ds-radius-lg);
   background: var(--ds-color-surface-default);
+  box-shadow: var(--ds-shadow-card);
 }
 
 .railTitle {
@@ -274,11 +284,12 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  min-height: 40px;
-  padding: 6px 10px;
+  min-height: 44px;
+  padding: 8px 10px;
   border-radius: var(--ds-radius-sm);
   color: var(--ds-color-text-primary);
   font-size: 13.5px;
+  transition: background 120ms ease;
 }
 
 .categoryLink:hover { background: var(--ds-color-surface-muted); }
@@ -291,12 +302,14 @@
   color: var(--ds-color-text-secondary);
   font-size: 11px;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
   text-align: center;
 }
 
 .categoryLink[aria-current="true"] {
   background: var(--ds-color-text-primary);
   color: var(--ds-color-surface-default);
+  font-weight: 700;
 }
 
 .categoryLink[aria-current="true"] .categoryCount {
@@ -308,13 +321,24 @@
 
 .chipBar {
   display: flex;
+  align-items: center;
   gap: 8px;
   overflow-x: auto;
-  padding-bottom: 4px;
+  /* Respiro para o anel de foco (offset 3px) não ser cortado pelo scroll. */
+  padding: 6px 2px 10px;
   scrollbar-width: none;
 }
 
 .chipBar::-webkit-scrollbar { display: none; }
+
+/* Separador visual entre filtros principais e categorias. */
+.chipSeparator {
+  flex: 0 0 auto;
+  width: 1px;
+  align-self: stretch;
+  margin: 8px 4px;
+  background: var(--ds-color-border-strong);
+}
 
 .chip {
   display: inline-flex;
@@ -348,6 +372,28 @@
 
 .chipActive:hover { color: var(--ds-color-surface-default); }
 
+/* Categorias são contexto secundário: borda mais suave que Para você/Recentes. */
+.chipCategory {
+  border-color: var(--ds-color-border);
+  font-weight: 600;
+}
+
+.chipCategory:hover { border-color: var(--ds-color-text-primary); }
+
+/* "Limpar filtro" é uma saída, não um destino: tracejado e sem fundo. */
+.chipClear {
+  border-style: dashed;
+  border-color: var(--ds-color-border-strong);
+  background: transparent;
+  color: var(--ds-color-text-secondary);
+  font-weight: 600;
+}
+
+.chipClear:hover {
+  color: var(--ds-color-text-primary);
+  background: var(--ds-color-surface-muted);
+}
+
 /* ------------------------------------------------------------------ card */
 
 .postCard {
@@ -355,26 +401,39 @@
   border: 1px solid var(--ds-color-border);
   border-radius: 26px;
   background: var(--ds-color-surface-default);
-  box-shadow: 0 18px 48px rgb(65 40 49 / 6%);
+  box-shadow: var(--ds-shadow-card);
   overflow: hidden;
-  transition: transform 160ms ease, box-shadow 160ms ease;
+  transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
 }
 
 .postCard:hover {
   transform: translateY(-2px);
-  box-shadow: 0 24px 60px rgb(65 40 49 / 10%);
+  border-color: var(--ds-color-border-strong);
+  box-shadow: var(--ds-shadow-overlay);
+}
+
+.postCard:focus-within {
+  border-color: var(--ds-color-border-strong);
+  box-shadow: var(--ds-shadow-overlay);
+}
+
+/* Sem hover em toque: evita elevação "grudada" após o toque. */
+@media (hover: none) {
+  .postCard:hover { transform: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .postCard { transition: none; }
   .postCard:hover { transform: none; }
+  .mediaFrame img { transition: none; }
+  .postCard:hover .mediaFrame img { transform: none; }
 }
 
 .postHead {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 16px 18px 12px;
+  padding: 18px 20px 14px;
 }
 
 .avatar {
@@ -396,22 +455,30 @@
 .postHeadCopy { min-width: 0; flex: 1; }
 
 .authorLink {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  /* Alvo de toque mínimo de 44px sem esticar a linha do nome. */
+  min-height: 44px;
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 14.5px;
+  font-size: 15px;
   font-weight: 800;
   color: var(--ds-color-text-primary);
+  transition: color 120ms ease;
 }
 
-.authorLink:hover { color: var(--ds-color-brand-strong); }
+.authorLink:hover {
+  color: var(--ds-color-brand-strong);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 
 .authorMeta {
-  margin: 2px 0 0;
+  margin: 0 0 2px;
   color: var(--ds-color-text-secondary);
-  font-size: 12px;
+  font-size: 12.5px;
   line-height: 1.4;
 }
 
@@ -421,6 +488,7 @@
   gap: 6px;
   flex: 0 0 auto;
   padding: 5px 10px;
+  border: 1px solid color-mix(in srgb, var(--ds-color-brand-strong) 24%, transparent);
   border-radius: var(--ds-radius-pill);
   background: var(--ds-color-surface-muted);
   color: var(--ds-color-brand-strong);
@@ -436,7 +504,16 @@
   width: 100%;
   margin: 0;
   overflow: hidden;
-  background: var(--ds-color-surface-muted);
+  border-block: 1px solid var(--ds-color-border);
+  /* Fundo de espera enquanto a imagem carrega (a área já tem a proporção). */
+  background:
+    linear-gradient(
+      100deg,
+      var(--ds-color-surface-muted) 20%,
+      color-mix(in srgb, var(--ds-color-surface-muted) 55%, var(--ds-color-surface-default)) 40%,
+      var(--ds-color-surface-muted) 60%
+    );
+  background-size: 220% 100%;
 }
 
 .aspectPortrait { aspect-ratio: 4 / 5; }
@@ -449,6 +526,39 @@
   height: 100%;
   object-fit: cover;
   display: block;
+  transition: transform 400ms ease;
+}
+
+.postCard:hover .mediaFrame img { transform: scale(1.03); }
+
+/* Publicação só de texto (dica/novidade/serviço): painel editorial com o
+   glifo do tipo, sem inventar imagem nem dado. Decorativo (aria-hidden). */
+.mediaFallback {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+  padding: 28px 20px;
+  border-block: 1px solid var(--ds-color-border);
+  background:
+    radial-gradient(420px 180px at 50% 0%, var(--ds-color-surface-default), transparent 70%),
+    var(--ds-color-surface-muted);
+  color: var(--ds-color-brand-strong);
+  text-align: center;
+}
+
+.mediaFallbackGlyph {
+  font-size: 30px;
+  line-height: 1;
+}
+
+.mediaFallbackLabel {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.6px;
+  text-transform: uppercase;
 }
 
 .mediaNote {
@@ -457,8 +567,8 @@
   bottom: 12px;
   padding: 4px 10px;
   border-radius: var(--ds-radius-pill);
-  background: rgb(20 14 17 / 62%);
-  color: #fff;
+  background: color-mix(in srgb, var(--ds-color-text-primary) 74%, transparent);
+  color: var(--ds-color-surface-default);
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.6px;
@@ -488,22 +598,24 @@
   top: 10px;
   left: 10px;
   padding: 3px 9px;
+  border: 1px solid var(--ds-color-border);
   border-radius: var(--ds-radius-pill);
-  background: rgb(255 255 255 / 82%);
-  color: #33272b;
+  background: color-mix(in srgb, var(--ds-color-surface-default) 88%, transparent);
+  color: var(--ds-color-text-primary);
   font-size: 10px;
   font-weight: 800;
   letter-spacing: 1px;
   text-transform: uppercase;
+  backdrop-filter: blur(6px);
 }
 
-.postBody { padding: 16px 18px 18px; }
+.postBody { padding: 18px 20px 20px; }
 
 .caption {
   margin: 0;
   color: var(--ds-color-text-primary);
-  font-size: 14.5px;
-  line-height: 1.68;
+  font-size: 15px;
+  line-height: 1.7;
 }
 
 .captionClamp {
@@ -518,9 +630,10 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
-  margin-top: 16px;
-  padding: 12px 14px;
+  margin-top: 14px;
+  padding: 14px 16px;
   border: 1px solid var(--ds-color-border);
+  border-left: 3px solid var(--ds-color-brand-strong);
   border-radius: var(--ds-radius-md);
   background: color-mix(in srgb, var(--ds-color-surface-muted) 55%, var(--ds-color-surface-default));
 }
@@ -556,8 +669,8 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin-top: 16px;
-  padding-top: 14px;
+  margin-top: 18px;
+  padding-top: 16px;
   border-top: 1px solid var(--ds-color-border);
 }
 
@@ -576,14 +689,32 @@
   font-weight: 700;
   cursor: pointer;
   text-decoration: none;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
 }
 
-.action:hover { border-color: var(--ds-color-border-strong); background: var(--ds-color-surface-muted); }
+.action:hover {
+  border-color: var(--ds-color-text-primary);
+  background: var(--ds-color-surface-muted);
+}
 
 .action[aria-pressed="true"] {
   background: var(--ds-color-brand-soft);
-  border-color: var(--ds-color-border-strong);
+  border-color: var(--ds-color-brand-strong);
   color: var(--ds-color-brand-strong);
+}
+
+/* Ação terciária ("Conhecer o profissional"): texto, sem pílula. */
+.actionQuiet {
+  border-color: transparent;
+  padding-inline: 10px;
+  color: var(--ds-color-brand-strong);
+}
+
+.actionQuiet:hover {
+  border-color: transparent;
+  background: var(--ds-color-surface-muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .actionPrimary {
@@ -605,6 +736,13 @@
 .ghostButton:focus-visible,
 .categoryLink:focus-visible,
 .navLink:focus-visible,
+.authorLink:focus-visible,
+.brand:focus-visible,
+.backLink:focus-visible,
+.portfolioItem:focus-visible,
+.kindOption:focus-visible,
+.uploadZone:focus-visible,
+.linkButton:focus-visible,
 .input:focus-visible,
 .textarea:focus-visible,
 .select:focus-visible {
@@ -615,14 +753,16 @@
 .actionSpacer { flex: 1 1 auto; }
 
 .feedback {
-  margin: 10px 0 0;
+  flex: 1 1 100%;
+  margin: 4px 0 0;
   color: var(--ds-color-success-text);
   font-size: 12px;
   font-weight: 700;
 }
 
 .feedbackError {
-  margin: 10px 0 0;
+  flex: 1 1 100%;
+  margin: 4px 0 0;
   color: var(--ds-color-danger-text);
   font-size: 12px;
   font-weight: 700;
@@ -632,20 +772,26 @@
 
 .emptyState {
   display: grid;
-  gap: 10px;
-  justify-items: start;
-  padding: 40px 24px;
-  border: 1.5px solid var(--ds-color-border-strong);
+  gap: 12px;
+  justify-items: center;
+  max-width: 640px;
+  margin-inline: auto;
+  padding: 48px 28px;
+  border: 1.5px dashed var(--ds-color-border-strong);
   border-radius: var(--ds-radius-lg);
   background: var(--ds-color-surface-default);
+  text-align: center;
 }
+
+.emptyState .publishBar { justify-content: center; }
 
 .emptyTitle {
   margin: 0;
   font-family: var(--ds-font-display);
-  font-size: 24px;
+  font-size: clamp(24px, 3vw, 30px);
   font-weight: 500;
   letter-spacing: -0.6px;
+  line-height: 1.15;
 }
 
 .emptyLead {
@@ -1186,7 +1332,15 @@
   border: 1px solid var(--ds-color-border);
   border-radius: 26px;
   background: var(--ds-color-surface-default);
+  box-shadow: var(--ds-shadow-card);
   overflow: hidden;
+}
+
+.skeletonLines {
+  display: grid;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
 }
 
 .skeletonLine,
@@ -1202,10 +1356,14 @@
   animation: shimmer 1.4s linear infinite;
 }
 
-.skeletonMedia { height: 300px; }
+.skeletonMedia {
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  max-height: 440px;
+}
 .skeletonCircle { width: 44px; height: 44px; border-radius: 50%; }
 .skeletonLine { height: 12px; border-radius: 6px; }
-.skeletonBody { display: grid; gap: 10px; padding: 16px 18px 20px; }
+.skeletonBody { display: grid; gap: 10px; padding: 18px 20px 20px; }
 
 @keyframes shimmer {
   from { background-position: 120% 0; }
@@ -1225,9 +1383,13 @@
   .brand { font-size: 21px; }
   .brandTag { display: none; }
   .page { width: min(100% - 24px, 1180px); padding-top: 18px; }
-  .postHead { padding: 14px 14px 10px; }
-  .postBody { padding: 14px; }
-  .kindBadge { display: none; }
+  .postHead { padding: 16px 16px 12px; }
+  .postBody { padding: 16px; }
+  /* O selo do tipo continua visível no mobile (informação, não decoração). */
+  .kindBadge { font-size: 9.5px; padding: 4px 8px; }
+  .actionsRow { gap: 6px; }
+  .action { padding: 8px 12px; font-size: 12px; }
+  .emptyState { padding: 36px 20px; }
   .detailBody { padding: 18px; }
   .profileBody { padding: 0 16px 20px; }
   .avatarLg { width: 78px; height: 78px; font-size: 22px; }

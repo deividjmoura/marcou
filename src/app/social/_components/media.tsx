@@ -1,6 +1,6 @@
 import Image from "next/image";
 import styles from "../social.module.css";
-import { SOCIAL_ASPECT_CLASS } from "@/lib/social/kinds";
+import { SOCIAL_ASPECT_CLASS, socialKindMeta } from "@/lib/social/kinds";
 import type { SocialMedia, SocialPost } from "@/lib/social/types";
 
 /**
@@ -20,6 +20,7 @@ export function PostMedia({ media, priority = false, sizes }: MediaProps) {
   return (
     <figure className={`${styles.mediaFrame} ${styles[SOCIAL_ASPECT_CLASS[media.aspect]]}`}>
       <Image
+        className={styles.mediaImg}
         src={media.url}
         alt={media.alt}
         fill
@@ -49,10 +50,20 @@ export function BeforeAfterMedia({ post }: { post: SocialPost }) {
   );
 }
 
-/** Mídia principal do card/detalhe, com fallback textual quando não há imagem. */
+/**
+ * Mídia principal do card/detalhe. Publicações só de texto (dica, novidade,
+ * serviço) ganham um painel editorial com o glifo do tipo — sem inventar
+ * imagem nem dado. É decorativo: o tipo já aparece no selo do card.
+ */
 export function PostVisual({ post, priority = false }: { post: SocialPost; priority?: boolean }) {
   if (post.beforeAfter) return <BeforeAfterMedia post={post} />;
   const first = post.media[0];
   if (first) return <PostMedia media={first} priority={priority} />;
-  return null;
+  const meta = socialKindMeta(post.kind);
+  return (
+    <figure className={`${styles.mediaFallback} ${styles.aspectLandscape}`} aria-hidden="true">
+      <span className={styles.mediaFallbackGlyph}>{meta.glyph}</span>
+      <span className={styles.mediaFallbackLabel}>{meta.shortLabel}</span>
+    </figure>
+  );
 }
