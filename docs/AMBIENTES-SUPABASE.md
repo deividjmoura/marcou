@@ -6,10 +6,10 @@
 
 | Ambiente | Projeto Supabase | Região | Situação |
 |---|---|---|---|
-| **Produção** | `peornypgltuueubmsucm` | `sa-east-1` | **CONFIRMADO pelo responsável** |
+| **Produção** | `peornypgltuueubmsucm` | `sa-east-1` | **INFORMADO PELO RESPONSÁVEL — TRATAR COMO PRODUÇÃO** |
 | **Staging** | Não identificado nesta documentação | — | **NÃO CONFIRMADO / NÃO PRESUMIR QUE EXISTA** |
 
-O responsável confirmou que o projeto `peornypgltuueubmsucm`, anteriormente tratado por engano como STAGING em uma tarefa, é provavelmente o projeto de **produção**. Para fins operacionais, todos os agentes devem tratá-lo como PRODUÇÃO, sem exceção. Não há autorização para procurar, selecionar ou assumir outro projeto como staging sem confirmação do responsável.
+O responsável informou que o projeto `peornypgltuueubmsucm`, anteriormente tratado por engano como STAGING em uma tarefa, é provavelmente o projeto de **produção**. Por segurança, todos os agentes devem tratá-lo como PRODUÇÃO, sem exceção, até eventual confirmação explícita em contrário. Não há autorização para procurar, selecionar ou assumir outro projeto como staging sem confirmação do responsável.
 
 ## Regras obrigatórias para todos os agentes
 
