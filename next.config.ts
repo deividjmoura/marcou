@@ -8,6 +8,8 @@ const PRIVATE_CACHE_HEADERS = [
 ];
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  experimental: { serverActions: { bodySizeLimit: "21mb" } },
+  serverExternalPackages: ["tesseract.js", "tesseract.js-core", "sharp"],
   // Apenas o servidor de desenvolvimento usa esta lista: o preview do ambiente
   // roda o Next atrás de um proxy (host `*.e2b.app`) e, sem isso, os assets do
   // cliente são bloqueados por cross-origin. Não afeta produção.
@@ -16,7 +18,7 @@ const nextConfig: NextConfig = {
   // (nunca importadas pelo bundle). O tracing garante que elas existam na função
   // do Deploy Preview; com o gate fechado a rota responde 404 e nada é servido.
   outputFileTracingIncludes: {
-    "/social/**": ["./fixtures/social-demo/**"],
+    "/social/**": ["./fixtures/social-demo/**", "./node_modules/@tesseract.js-data/**", "./node_modules/tesseract.js/**", "./node_modules/tesseract.js-core/**"],
   },
   async headers() {
     const security = [{ source: "/:path*", headers: getSecurityHeaders() }];

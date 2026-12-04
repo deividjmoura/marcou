@@ -284,3 +284,60 @@ ambiente remoto, deploy ou configuração foi alterado por esta limpeza.
 - Não alterar produção, Supabase remoto ou configurações externas sem autorização explícita.
 - Não remover funcionalidades existentes fora do escopo.
 - Antes de encerrar, registrar aqui apenas mudanças relevantes, testes realmente executados e pendências atuais.
+
+## Mídia de posts — Frente B (#200, parte de #84) — 04/12/2026
+
+- Branch `arena/4e491094-marcou`, rebase final na main `4c549c3`. Contrato de
+  `media.ts` da Frente A (#199, `5c687cff`) incorporado com extensões aditivas
+  para posts; sem alterar páginas `/p`, painel, booking engine ou wrappers
+  `service-images`/`provider-avatar` da outra frente.
+- Migration nova `20261204143000_social_media_pipeline.sql` fecha bypass do
+  browser em mídia de posts, adiciona ledger interno/leases/fencing, RPCs
+  exclusivas de serviço e resolver de referência inspecionada publicada.
+  Bucket público existente `service-images` mantido; private/signed URLs segue
+  OWNER_DECISION pendente. Legado privado não é promovido silenciosamente.
+- OCR local obrigatório antes do primeiro upload do lote; WebP sem EXIF,
+  validação real e retenção fail-closed. Reconciliação só interna pela API
+  Storage, sem endpoint cliente nem scheduler ativado. Contrato completo e
+  limites (OCR não é classificador visual) em `docs/MIDIA-SERVICOS.md`.
+- #91 cria/publica os rascunhos reais e pode usar ações/editor em
+  `/social/novo/midia/{postId}`. O compositor demo não passou a simular publicação.
+- Na validação completa apareceu um teste de concorrência intermitente do
+  harness de engajamento (Promise.all não assegurava sobreposição). Mantidas as
+  asserções e acrescentada barreira real observável no PostgreSQL, sem sleeps,
+  sem mudar lógica de produto nem pisos de cobertura.
+- Validação local: 668 testes Vitest / 81 arquivos; cobertura statements 58.97%,
+  branches 48.30%, funções 53.84%, linhas 61.51%. `test:db` com 11 harnesses
+  verdes, incluindo 56 verificações de mídia e 65 de engajamento. Lint sem
+  erros (10 warnings), typecheck/audit/changelog/build aprovados; inventário
+  com 31 migrations e sem prefixos duplicados. CI real ainda a conferir na PR.
+- Nenhuma migration aplicada remotamente, segredo/permissão/OAuth/SMTP alterado,
+  serviço externo adicionado, merge, tag ou release. Staging Storage/CDN/JWT,
+  inspeção visual responsiva e orçamento no runtime Netlify permanecem pendentes.
+
+### Continuação da Frente B — revisão adversarial do OCR (04/12/2026)
+
+- #201 recebe proteção adicional no ciclo de vida do worker: encerramento
+  limitado a 1 s, erro sanitizado e admissão em quarentena até saída confirmada
+  quando a parada falha. Não se libera um worker substituto enquanto o anterior
+  puder continuar vivo. Diagnósticos tardios não viram erro bruto não tratado.
+- Regressão reproduzida antes da correção: teste de falha em `terminate()`
+  recebia diagnóstico bruto. Nova suíte determinística tem 11 casos de timeout,
+  inicialização, concorrência/admissão, protocolo/saída/erros e recuperação;
+  testes de OCR real em imagens permanecem passando.
+- Validação local adicional: 82 arquivos / 679 testes; cobertura statements
+  59.30%, branches 48.38%, funções 54.42%, linhas 61.65%. Lint 0 erros/10 avisos,
+  typecheck/audit/changelog/build aprovados; 31 migrations, digest inalterado.
+- **Falha intermitente externa ao diff identificada:** primeira suíte DB desta
+  rodada terminou 24/25 no harness booking-concurrency (mesma chave entre duas
+  contas: veio `forbidden` em vez de `slot_unavailable`). Harness idêntico à main,
+  aplicando só sete migrations legadas, sem mídia/social nova. Execução isolada
+  seguinte 25/25; repetição da cadeia completa sequencial com os 11 harnesses
+  aprovada. A falha não foi apagada nem as asserções relaxadas: issue #202 aberta
+  para Frente A tornar a sobreposição/contrato determinísticos. Engine e harness
+  de booking não alterados por esta continuação.
+- Contrato de integração registrado também na #91; nova CI de #201 será
+  conferida após o push. Evidências finais ficam na própria PR/issues.
+- Sem migration remota, scheduler, alteração de segredo/configuração, merge,
+  tag ou release. Não recomenda release enquanto a entrega não for integrada
+  e o risco de flakiness conhecido e o aceite conjunto não forem resolvidos.

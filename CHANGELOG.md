@@ -11,6 +11,16 @@ Toda Pull Request com mudanças relevantes deve atualizar a seção `## [Unrelea
 
 ### Corrigido
 
+- OCR de posts (#200): encerramento do worker com prazo próprio de 1 s e erro sanitizado. Falha ou demora em `terminate()` mantém a admissão bloqueada até a saída confirmada, sem permitir workers substitutos ilimitados; diagnósticos tardios não viram exceção bruta não tratada. Testes determinísticos cobrem inicialização/timeout, exclusão mútua, saída/erro, protocolo inválido e recuperação após saída confirmada, mantendo OCR real nas imagens de regressão.
+
+- Harness de engajamento sincroniza os dois INSERTs concorrentes com uma barreira PostgreSQL observável: `Promise.all` não garantia sobreposição e podia executar dois toggles sequenciais, causando falso negativo de contagem/unicidade. As asserções originais são preservadas e o teste agora comprova que ambas as sessões realmente se sobrepõem, sem sleeps.
+
+### Segurança
+
+- Mídia de posts (#200, Frente B de #84): pipeline server-side em `media.ts`, decode real/remoção de EXIF, saída WebP otimizada e OCR local obrigatório antes de qualquer upload público; contato, preço, texto proibido ou inspeção indisponível retêm o lote inteiro. Migration aditiva `20261204143000_social_media_pipeline.sql` fecha escrita direta de referências/Storage pelo browser, cria ledger interno, leases e fence de exclusão; reconciliação via service_role/API Storage com janela de 24 h e proteção contra corrida. Bucket público existente `service-images` com path UUID, private/signed permanece OWNER_DECISION pendente. Rota de edição de mídia de rascunho próprio e resolver de feed publicado com fallback/retry; criação/publicação real continua em #91. OCR não substitui moderação visual (#104). Sem migration remota, scheduler ou serviço externo ativado.
+
+### Corrigido
+
 - Testes e harnesses de banco deixam de depender do calendário real: `src/domain/bookings/availability.test.ts` congela o relógio (`vi.useFakeTimers` restrito a `Date`) e os harnesses `db-check`, `booking-concurrency` e `social-foundation-check` passam a derivar as datas das reservas da terça seguinte à execução (sempre ≥ amanhã). As datas fixas de 2026-12-01..29 eram futuras quando escritas e venceram em 04/12/2026, derrubando a suíte de disponibilidade e os três harnesses com `slot_in_the_past` (o que interrompia a cadeia `npm run test:db` antes dos harnesses seguintes). Com a correção, `test:db` fecha 100% verde (10 harnesses) e a suíte Vitest completa passa (69 arquivos / 589 testes).
 
 ### Adicionado

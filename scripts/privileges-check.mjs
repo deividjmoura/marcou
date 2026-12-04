@@ -169,9 +169,10 @@ const MATRIX = {
     authenticated: ["SELECT", "INSERT", "UPDATE", "DELETE"],
     service_role: ["ALL"],
   },
+  social_media_objects: { anon: [], authenticated: [], service_role: ["ALL"] },
   social_post_media: {
     anon: [],
-    authenticated: ["SELECT", "INSERT", "UPDATE", "DELETE"],
+    authenticated: ["SELECT"],
     service_role: ["ALL"],
   },
   // Marcou Social — engajamento (#90): grafo e interações da própria conta;

@@ -149,3 +149,36 @@ Para adicionar uma tabela ao schema:
 3. Se for pública, atualize `PUBLIC_READ_TABLES` em
    `scripts/rls-isolation-check.mjs` e documente aqui.
 4. Adicione o fluxo cruzado no harness — o padrão é: A não alcança B.
+
+## 7. Posts: aplicação do OWNER_DECISION (§5.1) — #200 / parte de #84
+
+**Nenhuma decisão do proprietário por private + signed URLs foi recebida.**
+Default adotado: reaproveitar **`service-images` público**, com paths
+`providers/{provider_uuid}/posts/{post_uuid}/{random_uuid}.webp`. Não se muda
+publicidade, listagem ou permissões dos demais prefixos. `OWNER_DECISION` por
+bucket privado e URLs assinadas server-side continua **pendente**; esta entrega
+não converte o bucket nem trata uma URL pública como autorização.
+
+Consequências iguais às de §4.2: conhecer a URL permite baixar uma imagem de
+rascunho **já inspecionada**, ou de post arquivado, até remoção/cache expirar.
+O resolver do feed só redireciona para referência inspecionada de post/provider
+publicados, mas não revoga um URL previamente divulgado. Antes da primeira
+publicação no Storage, OCR/decode obrigatórios retêm conteúdo detectado e falhas
+sem upload. O legado no bucket privado `social-media` permanece privado e não é
+promovido silenciosamente. Uma futura decisão private exige nova migration e
+resolver emitindo URL assinada server-side, com revisão de TTL/cache/`next/image`.
+
+A migration `20261204143000_social_media_pipeline.sql` reduz grants de
+`social_post_media` para SELECT do dono; revoga as três policies de escrita
+legadas de `social-media`; mantém `social_media_objects` interno, com RLS e
+nenhuma policy para cliente. Todas as seis novas funções SECURITY DEFINER fixam
+`search_path = pg_catalog, public`, revogam EXECUTE de PUBLIC/anon/authenticated
+na mesma migration e só as RPCs necessárias recebem grant para `service_role`.
+Trigger de fence não tem EXECUTE concedido aos clientes.
+
+`scripts/social-media-check.mjs` cobre bypass por grants/RLS, ator forjado,
+tenant cruzado, leases, GC com janela de segurança, tentativa de ressuscitar
+objeto e corrida GC/anexação. Não foram ampliadas allowlists públicas: só a lista
+de tabelas **internas** passou a incluir o ledger, com justificativa acima.
+Contrato completo, logging sem PII, riscos de OCR textual (não moderação visual),
+operação e rollback: `MIDIA-SERVICOS.md` — seção Posts.

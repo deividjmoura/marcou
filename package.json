@@ -12,7 +12,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "test:db": "node scripts/db-check.mjs && node scripts/social-foundation-check.mjs && node scripts/social-engagement-check.mjs && node scripts/identity-check.mjs && node scripts/discovery-check.mjs && node scripts/booking-concurrency.mjs && node scripts/calendar-check.mjs && node scripts/privileges-check.mjs && node scripts/rls-isolation-check.mjs && node scripts/rate-limit-check.mjs",
+    "test:db": "node scripts/db-check.mjs && node scripts/social-foundation-check.mjs && node scripts/social-engagement-check.mjs && node scripts/social-media-check.mjs && node scripts/identity-check.mjs && node scripts/discovery-check.mjs && node scripts/booking-concurrency.mjs && node scripts/calendar-check.mjs && node scripts/privileges-check.mjs && node scripts/rls-isolation-check.mjs && node scripts/rate-limit-check.mjs",
     "audit": "node scripts/quality-audit.mjs",
     "migrations:report": "node scripts/migrations-report.mjs",
     "check:changelog": "node scripts/changelog-check.mjs"
@@ -22,10 +22,13 @@
     "@fontsource/lora": "5.3.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.57.0",
+    "@tesseract.js-data/por": "1.0.0",
     "luxon": "^3.7.2",
     "next": "16.4.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
+    "sharp": "0.35.6",
+    "tesseract.js": "7.0.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
