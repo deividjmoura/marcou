@@ -82,6 +82,7 @@ const ANON_EXECUTE_ALLOWLIST = [
 const AUTHENTICATED_EXECUTE_ALLOWLIST = [
   ...ANON_EXECUTE_ALLOWLIST,
   "add_social_comment",
+  "block_social_account",
   "booking_counterparty_phone",
   "create_booking",
   "get_account_following",
@@ -91,16 +92,21 @@ const AUTHENTICATED_EXECUTE_ALLOWLIST = [
   "is_feature_enabled",
   "mark_all_notifications_read",
   "mark_notification_read",
+  "mute_social_account",
   "normalize_discovery_key",
   "record_legal_acceptances",
   "remove_social_comment",
+  "report_social_post",
   "set_preferred_mode",
   "social_follow_allowed",
   "social_post_is_engageable",
+  "social_post_pair_blocked",
   "toggle_social_follow",
   "toggle_social_reaction",
   "toggle_social_save",
   "transition_booking",
+  "unblock_social_account",
+  "unmute_social_account",
 ].sort();
 
 let passed = 0;

@@ -148,7 +148,29 @@ Migration `20261204130000_social_follow_lists.sql` — **nenhuma tabela é criad
 
 Rollback: `drop function` das quatro acima + recriar `toggle_social_follow` da versão da migration `20261204100000` (ou restaurar do git).
 
-## 9. Pendências do responsável
+## 9. Segurança pessoal: bloquear, silenciar e denunciar (#103)
+
+Migration `20261204140000_social_safety_blocks_mutes_reports.sql` — três tabelas novas com RLS e atualização in-place de três funções do engajamento.
+
+| Tabela | RLS | Grants de cliente | Notas |
+| --- | --- | --- | --- |
+| `social_blocks` | policies do próprio `blocker` | `SELECT/INSERT/DELETE` | bloqueio **direcional** (contrato §4.4); `CHECK` contra auto-bloqueio; índice reverso para consulta em qualquer direção |
+| `social_mutes` | policies do próprio `muter` | `SELECT/INSERT/DELETE` | privado; **sem efeito sobre ações do outro** — filtragem de leitura nas superfícies do visualizador (#94/#95) |
+| `social_reports` | policy de INSERT apenas | **`INSERT` only** | fila invisível ao cliente (leitura exclusiva `service_role`, #105); `unique (reporter_id, post_id)`; `post_id` vira `null` se o post sumir, com `reported_provider_id` preservado para auditoria |
+
+**Enforcement no servidor** (critério de aceite da issue): as policies de INSERT de `social_reactions` e `social_comments` ganham uma policy **RESTRICTIVE** (`social_*_pair_not_blocked`) que soma-se por AND às permissive existentes — a via direta de tabela (PostgREST) também recusa par com bloqueio em qualquer direção. `social_follow_allowed` (#92) passou a verificar bloqueio nos dois sentidos, e as RPCs `toggle_social_reaction`/`add_social_comment` recusam com a **mesma mensagem de post indisponível** (não revela se a causa é estado ou bloqueio).
+
+**Decisões de produto documentadas:**
+- Bloquear **remove follows existentes entre as partes** (o contrato proíbe "seguir" entre bloqueados; diferente de reserva ativa, que nunca é alterada).
+- Mensagens de recusa idênticas para bloqueio e indisponibilidade (não vaza o motivo).
+- Denúncia única por (usuário, post); repetição devolve `{reportId, alreadyReported: true}` — confirmação ao denunciante sem tempestade. Rate limiting de denúncias fica na #104 (lacuna conhecida).
+- Denúncia exige post *engageable* (publicado de provider publicado); motivo do catálogo `spam/harassment/inappropriate_content/impersonation/other`; detalhe opcional 1–500 (`null` quando ausente — string vazia viola o CHECK).
+
+Funções novas: `block_social_account`, `unblock_social_account`, `mute_social_account`, `unmute_social_account`, `report_social_post` (todas `authenticated`, idempotentes), `social_accounts_blocked` (uso interno `service_role`) e `social_post_pair_blocked` (uso em policies/RPCs, `authenticated` — provado pelo harness que a via direta respeita o bloqueio).
+
+Rollback: `drop function` das RPCs novas e restaurar `social_follow_allowed`/`toggle_social_reaction`/`add_social_comment` das migrations `20261204100000`/`20261204130000`; depois `drop table` de `social_reports`, `social_mutes`, `social_blocks` (com as policies). Nenhuma tabela de engajamento existente é alterada.
+
+## 10. Pendências do responsável
 
 - Aplicar esta migration em staging/produção quando aprovada (runbook em
   [`TESTE-REAL-PRODUCAO.md`](TESTE-REAL-PRODUCAO.md) §1, entrada 29).
