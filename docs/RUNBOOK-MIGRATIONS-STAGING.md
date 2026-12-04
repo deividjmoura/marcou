@@ -255,3 +255,12 @@ negócio depende dessas estruturas — não há migração de dados a desfazer.
   rotação; ao trocar o segredo do HMAC, os contadores existentes deixam de casar
   e a proteção reinicia do zero (comportamento esperado).
 - Ativar proteção de branch, criar tag ou publicar release.
+ 
+
+## Adendo de auditoria — 2026-12-04 (BLOQUEADO)
+
+A auditoria read-only do projeto informado como STAGING (`peornypgltuueubmsucm`, `sa-east-1`) encontrou cinco entradas remotas para 29 migrations na main. A quarta entrada remota (`20261116030651 / 20261116030700_harden_security_definer_grants`) não possui arquivo correspondente no commit de referência; o arquivo atual `20261123133000_harden_security_definer_grants.sql` tem SQL diferente e não pode ser considerado aplicado. Também foi constatado que a migration `20261116035000_fix_booking_idempotency_authorization.sql` não consta do histórico e a função remota `create_booking` não valida propriedade/evento no replay da chave de idempotência.
+
+**Não executar `supabase db push` ainda.** A divergência do histórico não está explicada e há drift funcional de autorização. A migration 26 não existe no histórico e `public.rate_limit_buckets` está ausente; as RPCs `consume_rate_limit` e `prune_rate_limit_buckets` também estão ausentes. O detalhamento e as evidências estão em [AUDITORIA-STAGING-RECONCILIACAO-2026-12-04.md](AUDITORIA-STAGING-RECONCILIACAO-2026-12-04.md).
+
+Status: **Bloqueado** — aguardar reconciliação documentada, diff integral do schema e validação local. Nenhuma migration foi aplicada nesta auditoria.
