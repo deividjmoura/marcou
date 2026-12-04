@@ -13,7 +13,7 @@ describe("local OCR actual bytes, with npm-bundled models and no network", () =>
     ["R$ 199,90", "price_detected"],
     ["47 99999-0000", "contact_detected"],
     ["PORNOGRAFIA", "prohibited_text"],
-  ])("holds image containing %s before promotion", async (text, reason) => {
+  ])("holds prohibited image content before promotion", async (text, reason) => {
     const result = await preparePostImage(await image(text));
     expect(result.inspection).toEqual({ approved: false, reason });
     expect(result.image).toBeUndefined();

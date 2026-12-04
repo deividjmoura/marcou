@@ -276,10 +276,36 @@ try {
   const like2 = single(await rpc(user1Client, "toggle_social_reaction", [postP1, "like"]));
   check("repetição de reação desativa (toggle idempotente)", like2?.active === false && like2?.likeCount === 0, JSON.stringify(like2));
 
-  await Promise.all([
+  // Promise.all alone does not ensure overlapping DELETE/INSERT phases: two
+  // sequential toggles legitimately return to zero. Hold both BEFORE INSERTs
+  // behind a real database barrier, without sleeps or weakening assertions.
+  await db.query(`
+    create function pg_temp.reaction_overlap_gate() returns trigger language plpgsql as $$
+    begin perform pg_advisory_xact_lock(8400200); return new; end $$;
+    create trigger harness_reaction_overlap before insert on public.social_reactions
+      for each row execute function pg_temp.reaction_overlap_gate();
+    select pg_advisory_lock(8400200);
+  `);
+  const racePids = [
+    (await raceClientA.query('select pg_backend_pid() as id')).rows[0].id,
+    (await raceClientB.query('select pg_backend_pid() as id')).rows[0].id,
+  ];
+  const overlappingToggles = Promise.all([
     raceClientA.query(`select public.toggle_social_reaction($1, 'like')`, [postP1]),
     raceClientB.query(`select public.toggle_social_reaction($1, 'like')`, [postP1]),
   ]);
+  try {
+    let waiting = 0;
+    for (let attempt = 0; attempt < 1000 && waiting !== 2; attempt++) {
+      waiting = (await db.query(`select count(*)::int as n from pg_stat_activity
+        where pid = any($1::int[]) and cardinality(pg_blocking_pids(pid)) > 0`, [racePids])).rows[0].n;
+    }
+    check('teste observa os dois toggles sobrepostos antes do INSERT', waiting === 2);
+  } finally {
+    await db.query('select pg_advisory_unlock(8400200)');
+  }
+  await overlappingToggles;
+  await db.query('drop trigger harness_reaction_overlap on public.social_reactions');
   const doubleToggle = (await db.query(
     `select count(*)::int as n, (select like_count from public.social_posts where id = $1) as c
        from public.social_reactions where post_id = $1`,

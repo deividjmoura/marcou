@@ -9,6 +9,10 @@ Toda Pull Request com mudanças relevantes deve atualizar a seção `## [Unrelea
 
 ## [Unreleased]
 
+### Corrigido
+
+- Harness de engajamento sincroniza os dois INSERTs concorrentes com uma barreira PostgreSQL observável: `Promise.all` não garantia sobreposição e podia executar dois toggles sequenciais, causando falso negativo de contagem/unicidade. As asserções originais são preservadas e o teste agora comprova que ambas as sessões realmente se sobrepõem, sem sleeps.
+
 ### Segurança
 
 - Mídia de posts (#200, Frente B de #84): pipeline server-side em `media.ts`, decode real/remoção de EXIF, saída WebP otimizada e OCR local obrigatório antes de qualquer upload público; contato, preço, texto proibido ou inspeção indisponível retêm o lote inteiro. Migration aditiva `20261204143000_social_media_pipeline.sql` fecha escrita direta de referências/Storage pelo browser, cria ledger interno, leases e fence de exclusão; reconciliação via service_role/API Storage com janela de 24 h e proteção contra corrida. Bucket público existente `service-images` com path UUID, private/signed permanece OWNER_DECISION pendente. Rota de edição de mídia de rascunho próprio e resolver de feed publicado com fallback/retry; criação/publicação real continua em #91. OCR não substitui moderação visual (#104). Sem migration remota, scheduler ou serviço externo ativado.
