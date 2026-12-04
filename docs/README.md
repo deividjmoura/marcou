@@ -67,6 +67,7 @@
 | Documento | Objetivo |
 | --- | --- |
 | [`RELEASE-NOTES-2026-11-29.md`](RELEASE-NOTES-2026-11-29.md) | Notas da `v0.1.0` (publicada): destaques, migrations, checklist e limitações. |
+| [`RELEASE-NOTES-2026-12-04-v0.3.0.md`](RELEASE-NOTES-2026-12-04-v0.3.0.md) | Notas da `v0.3.0` (publicada): schema de engajamento social (#90), correção de datas e checklist pós-publicação. |
 
 ## Decisões (ADRs)
 
@@ -89,6 +90,7 @@
 | [`PROMPT-AGENTE-MARCOU-SOCIAL.md`](PROMPT-AGENTE-MARCOU-SOCIAL.md) | Briefing para agentes do social. |
 | [`SOCIAL-EXPERIENCIA.md`](SOCIAL-EXPERIENCIA.md) | Entrega da experiência navegável (feed, perfil, detalhe, compositor) e o que é demo. |
 | [`PROPOSTA-SCHEMA-SOCIAL.md`](PROPOSTA-SCHEMA-SOCIAL.md) | Proposta de schema de publicações/mídia (não aplicada; aguarda decisão). |
+| [`SCHEMA-ENGAJAMENTO-SOCIAL.md`](SCHEMA-ENGAJAMENTO-SOCIAL.md) | Schema de engajamento social (#90): follows, reações, comentários, salvos, contadores e RPCs. |
 
 ## Legal e privacidade
 

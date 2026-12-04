@@ -56,9 +56,9 @@ a passo, o Marcou em ambiente publicado após a Rodada 7.
 
 ---
 
-## Fase 1 — Ordem de aplicação das migrations (28 arquivos, incluindo PR #142, Storage, #170, rate limiting G2, hardening G12 e fundação social_posts)
+## Fase 1 — Ordem de aplicação das migrations (29 arquivos, incluindo PR #142, Storage, #170, rate limiting G2, hardening G12, fundação social_posts e engajamento #90)
 
-### 1.1 Inventário completo das 28 migrations na `main`
+### 1.1 Inventário completo das 29 migrations na `main`
 
 | # | Arquivo em `supabase/migrations/` | Escopo principal | Observação |
 | --- | --- | --- | --- |
@@ -90,6 +90,7 @@ a passo, o Marcou em ambiente publicado após a Rodada 7.
 | 26 | `20261129000000_rate_limit_buckets.sql` | Rate limiting por janela fixa (G2/D9): `rate_limit_buckets`, `consume_rate_limit()`, `prune_rate_limit_buckets()`; só `service_role` | Aditiva / Segurança (sem PII em claro) |
 | 27 | `20261129000100_harden_legal_rpc_grants.sql` | Revoga `EXECUTE` de `anon`/`PUBLIC` nas RPCs legais (G12) | Segurança |
 | 28 | `20261129120000_social_posts.sql` | Tabelas `social_posts`/`social_post_media`, trigger de forma, RLS por dono, RPC `get_public_social_feed`, bucket privado `social-media` | Aditiva / Segurança (não ligada na UI; feed demo permanece) |
+| 29 | `20261204100000_social_engagement_schema.sql` | Engajamento social (#90): `social_follows`, `social_reactions`, `social_saves`, `social_comments` com RLS, contadores transacionais em `social_posts`, RPCs de toggle/comentários com projeção mínima e reconciliação `service_role` | Aditiva / Segurança (não ligada na UI) |
 
 ### 1.2 Tratamento da ordem fora de sequência da PR #142 e dependências Storage
 

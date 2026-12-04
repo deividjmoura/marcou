@@ -189,16 +189,37 @@ for (const dow of [0, 1, 2, 3, 4, 5, 6]) {
     [ownerA, dow],
   );
 }
-const D1_09 = "2026-12-01T12:00:00.000Z"; // 09:00 BRT
-const D1_1030 = "2026-12-01T13:30:00.000Z"; // 10:30 BRT
-const D2_09 = "2026-12-08T12:00:00.000Z"; // 09:00 BRT
-const D2_14 = "2026-12-08T17:00:00.000Z"; // 14:00 BRT
-const D2_1430 = "2026-12-08T17:30:00.000Z"; // 14:30 BRT (conflita com D2_14)
-const D3_09 = "2026-12-15T12:00:00.000Z"; // 09:00 BRT
-const D3_1030 = "2026-12-15T13:30:00.000Z"; // 10:30 BRT
-const D4_09 = "2026-12-22T12:00:00.000Z"; // 09:00 BRT
-const D4_1030 = "2026-12-22T13:30:00.000Z"; // 10:30 BRT
-const D5_09 = "2026-12-29T12:00:00.000Z"; // 09:00 BRT (nova data para não conflitar)
+// Datas relativas ao dia da execução (terça seguinte, sempre ≥ amanhã):
+// datas fixas venceram quando as semanas originais passaram e derrubaram o
+// harness com slot_in_the_past.
+function nextTuesdayIso(minDaysAhead = 1) {
+  const day = new Date();
+  day.setUTCDate(day.getUTCDate() + minDaysAhead);
+  while (day.getUTCDay() !== 2) day.setUTCDate(day.getUTCDate() + 1);
+  return day.toISOString().slice(0, 10);
+}
+
+function addIsoDays(isoDate, days) {
+  const day = new Date(`${isoDate}T00:00:00Z`);
+  day.setUTCDate(day.getUTCDate() + days);
+  return day.toISOString().slice(0, 10);
+}
+
+const D1_DATE = nextTuesdayIso();
+const D2_DATE = addIsoDays(D1_DATE, 7);
+const D3_DATE = addIsoDays(D1_DATE, 14);
+const D4_DATE = addIsoDays(D1_DATE, 21);
+const D5_DATE = addIsoDays(D1_DATE, 28);
+const D1_09 = `${D1_DATE}T12:00:00.000Z`; // 09:00 BRT
+const D1_1030 = `${D1_DATE}T13:30:00.000Z`; // 10:30 BRT
+const D2_09 = `${D2_DATE}T12:00:00.000Z`; // 09:00 BRT
+const D2_14 = `${D2_DATE}T17:00:00.000Z`; // 14:00 BRT
+const D2_1430 = `${D2_DATE}T17:30:00.000Z`; // 14:30 BRT (conflita com D2_14)
+const D3_09 = `${D3_DATE}T12:00:00.000Z`; // 09:00 BRT
+const D3_1030 = `${D3_DATE}T13:30:00.000Z`; // 10:30 BRT
+const D4_09 = `${D4_DATE}T12:00:00.000Z`; // 09:00 BRT
+const D4_1030 = `${D4_DATE}T13:30:00.000Z`; // 10:30 BRT
+const D5_09 = `${D5_DATE}T12:00:00.000Z`; // 09:00 BRT (nova data para não conflitar)
 
 async function createBooking(client, startsAt, key, name = "Cliente") {
   const result = await client.query(

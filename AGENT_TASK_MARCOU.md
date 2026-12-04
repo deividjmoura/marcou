@@ -1,6 +1,42 @@
 # Marcou — estado atual e continuidade
 
-Última atualização: 25/11/2026
+Última atualização: 04/12/2026
+
+## Marcou Social — engajamento (Issue #90) — 04/12/2026
+
+- Rodada da Frente B (conteúdo social) na branch `arena/427b4d91-marcou`,
+  baseada na `main` `214292b` (v0.2.0). Divisão de frentes acordada com o
+  responsável: Frente A (perfis/mídia/descoberta/agenda) em outra branch;
+  esta entrega toca apenas a área social da Frente B e os arquivos
+  compartilhados declarados (CHANGELOG, matriz de privilégios, allowlists,
+  `test:db`, índice de docs, inventário de migrations).
+- Migration aditiva `20261204100000_social_engagement_schema.sql`
+  cria `social_follows`, `social_reactions`, `social_saves`, `social_comments`
+  com RLS por `auth.uid()` e contadores transacionais em `social_posts`
+  (trigger), RPCs de toggle idempotentes, comentário com exclusão lógica
+  auditável, RPC pública de comentários com projeção mínima e reconciliação
+  exclusiva de `service_role`. Detalhes e rollback:
+  `docs/SCHEMA-ENGAJAMENTO-SOCIAL.md`.
+- Validação local: harness novo `social-engagement-check` 52/52,
+  `privileges-check` (before/after) conforme o contrato, `rls-isolation` 81/81,
+  `identity` 32/0, `discovery` 40/0, `calendar` 119/0, `rate-limit` 30/0,
+  lint 0 erros, typecheck 0 erros, `audit` 0 falhas e build com sucesso.
+- **Regressão da `main` por datas fixas vencidas — diagnosticada e corrigida
+  nesta rodada (commit separado `test(booking)`):** testes com datas fixas
+  `2026-12-01..29` venceram em 04/12/2026 e derrubavam
+  `src/domain/bookings/availability.test.ts` (6 falhas) e os harnesses
+  `db-check` (`slot_in_the_past`, interrompendo a cadeia `npm run test:db`),
+  `social-foundation-check` e `booking-concurrency`. Correção determinística
+  (relógio congelado no teste; datas relativas à terça seguinte nos
+  harnesses) restaura a cadeia completa: `test:db` com 10 harnesses verde
+  (141+70+52+32+40+25+119+matriz+81+30) e Vitest 69 arquivos / 589 testes.
+- Nenhuma migration foi aplicada remotamente e nenhuma configuração de
+  Supabase, Netlify ou produção foi alterada.
+- **Release `v0.3.0`:** versão bumpada em `package.json`/`package-lock.json`
+  e notas em `docs/RELEASE-NOTES-2026-12-04-v0.3.0.md` incluídas na própria
+  PR #195; tag e GitHub Release criadas pelo agente após o merge (autorização
+  explícita do responsável nesta sessão). Sem deploy manual e sem migrations
+  aplicadas.
 
 ## Google Calendar — Issue #29 — 25/11/2026
 
