@@ -48,6 +48,8 @@ export interface Service {
   description: string | null;
   image_path?: string | null;
   image_url?: string | null;
+  /** true para serviços criados após a imagem obrigatória (#52/#84). */
+  requires_image: boolean;
   duration_minutes: number;
   price_cents: number;
   deposit_cents: number;

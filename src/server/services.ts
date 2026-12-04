@@ -59,6 +59,8 @@ export async function createService(
       deposit_cents: input.depositCents,
       buffer_minutes: input.bufferMinutes,
       is_active: true,
+      // #52/#84: novos serviços exigem imagem validada pelo pipeline único.
+      requires_image: true,
       ...(discovery
         ? {
             category_id: discovery.categoryId,

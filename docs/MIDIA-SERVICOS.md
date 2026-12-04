@@ -64,6 +64,24 @@ propriedade específicos, mas compartilha o mesmo validador e limite.
 - A capa aparece no topo da página pública `/p/[slug]` (banner) e é preferida
   no Open Graph; o `alt` usa o nome do prestador.
 
+## Imagem obrigatória para novos serviços (#52/#84)
+
+- Coluna: `public.services.requires_image` (boolean, `not null`, default `false`)
+  via migration `20261204000100_service_requires_image.sql`.
+- Regra: **novos serviços** (criados após a migration) exigem arquivo de imagem
+  validado pelo pipeline único — a Server Action `saveServiceAction` rejeita o
+  `intent=create` sem arquivo antes de inserir o serviço (o erro de preço/sinal/
+  schema tem precedência para feedback de campos comuns).
+- **Serviços legados** (`requires_image = false`, criados antes da regra)
+  mantêm compatibilidade: a atualização sem nova imagem não exige imagem, o
+  preview usa placeholder, e a remoção da imagem permanece permitida.
+- **Remoção bloqueada** para serviços com `requires_image = true`: a checagem
+  ocorre na Server Action (defesa no servidor, não apenas na interface) após a
+  atualização dos dados do serviço — a imagem atual permanece vinculada.
+- Se o upload falhar depois do insert (sem transação nativa entre insert e
+  upload), o serviço permanece criado e o erro pede o reenvio da imagem; o
+  serviço só atende à regra depois do reenvio bem-sucedido.
+
 ## Segurança e testes
 
 As políticas de `storage.objects` conferem bucket, formato do caminho e

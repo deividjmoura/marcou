@@ -286,6 +286,17 @@ export async function saveServiceAction(
 
   if (!parsed.success) return { error: firstIssue(parsed.error) };
 
+  // #52/#84: novos serviços exigem imagem validada pelo pipeline único de
+  // mídia. A checagem vem depois da validação de preço/sinal/schema para que
+  // erros de campos obrigatórios comuns mantenham precedência; o serviço não
+  // é inserido sem a imagem.
+  if (intent !== "update" && !imageFile) {
+    return {
+      error:
+        "Selecione a imagem do serviço. Novos serviços exigem uma imagem validada pelo pipeline de mídia.",
+    };
+  }
+
   try {
     const provider = await ownedProviderOrError();
     if (!provider) return { error: "Você ainda não configurou seu negócio." };
@@ -319,9 +330,18 @@ export async function saveServiceAction(
         revalidatePath("/painel");
         revalidatePath(`/p/${provider.slug}`);
         const reason = error instanceof Error ? error.message : "falha inesperada";
-        return { error: `O serviço foi salvo, mas a imagem não foi enviada: ${reason}` };
+        return {
+          error: `O serviço foi salvo, mas a imagem não foi enviada: ${reason}. Envie a imagem novamente para concluir a publicação.`,
+        };
       }
     } else if (removeImage && intent === "update") {
+      // #52/#84: serviços criados após a regra não podem ficar sem imagem.
+      if (savedService.requires_image) {
+        return {
+          error:
+            "A imagem não pode ser removida: serviços criados a partir de agora exigem imagem.",
+        };
+      }
       const mediaResult = await removeServiceImage(provider.id, savedService.id);
       cleanupWarning = mediaResult.cleanupWarning;
     }

@@ -431,15 +431,34 @@ export function ServicesManager({
             <img className="service-image-preview" src={editing.image_url} alt={`${editing.name} — imagem atual do serviço`} />
           ) : null}
           <label className="field">
-            <span>Imagem do serviço (JPEG, PNG ou WebP · até 5 MB)</span>
-            <input type="file" name="image" accept="image/jpeg,image/png,image/webp" />
-            <span className="muted small">A imagem é opcional. Arquivos são validados novamente no servidor.</span>
+            <span>{editing ? "Imagem do serviço (opcional" : "Imagem do serviço (obrigatória"} — JPEG, PNG ou WebP · até 5 MB)</span>
+            <input
+              type="file"
+              name="image"
+              accept="image/jpeg,image/png,image/webp"
+              required={!editing}
+            />
+            <span className="muted small">
+              {editing
+                ? "Substitua a imagem atual. Arquivos são validados novamente no servidor."
+                : "Novos serviços exigem uma imagem, validada no servidor (#52/#84)."}
+            </span>
           </label>
           {editing?.image_path ? (
             <label className="checkbox">
-              <input type="checkbox" name="removeImage" value="true" />
+              <input
+                type="checkbox"
+                name="removeImage"
+                value="true"
+                disabled={Boolean(editing.requires_image)}
+              />
               <span>Remover imagem atual</span>
             </label>
+          ) : null}
+          {editing?.requires_image ? (
+            <span className="muted small">
+              A imagem não pode ser removida: novos serviços exigem imagem.
+            </span>
           ) : null}
           <label className="field">
             <span>Nome</span>
