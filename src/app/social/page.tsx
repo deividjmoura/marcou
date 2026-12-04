@@ -6,6 +6,7 @@ import { DemoBanner } from "./_components/demo-banner";
 import { SocialPostCard } from "./_components/post-card";
 import { isFeedFilter, type FeedFilter } from "@/lib/social/feed";
 import { shareOrigin } from "@/lib/social/share-url";
+import { getViewerState } from "@/server/social-engagement";
 import { getSocialFeed } from "@/server/social";
 
 export const dynamic = "force-dynamic";
@@ -84,6 +85,15 @@ export default async function SocialFeedPage({
 
   const now = new Date();
   const siteUrl = await shareOrigin();
+
+  // Estado do espectador real (curtidas/salvos) — vazio em demo/anônimo.
+  const viewer = await getViewerState({
+    postIds: result.status === "ready" ? result.posts.map((post) => post.id) : [],
+    providerIds:
+      result.status === "ready"
+        ? result.posts.map((post) => post.author.providerId).filter((id): id is string => Boolean(id))
+        : [],
+  });
   const filter: FeedFilter = result.filter;
   const activeCategory = category;
   const professionalCount = new Set(result.posts.map((post) => post.author.slug)).size;
@@ -141,6 +151,11 @@ export default async function SocialFeedPage({
                 now={now}
                 priority={index === 0}
                 shareUrl={`${siteUrl}/social/post/${post.id}`}
+                engagement={
+                  viewer.authed
+                    ? { liked: viewer.engagement.likes.includes(post.id), saved: viewer.engagement.saves.includes(post.id) }
+                    : undefined
+                }
               />
             ))
           )}

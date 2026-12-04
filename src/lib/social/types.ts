@@ -43,6 +43,8 @@ export interface SocialAuthor {
   avatarUrl?: string | null;
   /** Quando o perfil público existe em `/p/<slug>`. */
   providerSlug?: string | null;
+  /** Id do provider (follow/block/mute/report) — presente no caminho real. */
+  providerId?: string | null;
 }
 
 export interface SocialMedia {

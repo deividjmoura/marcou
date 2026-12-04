@@ -673,6 +673,76 @@ try {
     stillVisible?.items?.length === 1,
   );
 
+  console.log("\n[leituras de engajamento para a UI real (#93)]");
+  const feedAsUser1 = single(await user1Client.query(
+    `select public.get_public_social_feed(null, null, 12) as out`,
+  ));
+  const feedItemP2 = (feedAsUser1?.items ?? []).find((item) => item.id === postP2);
+  check(
+    "feed projeta contadores reais (likeCount/commentCount)",
+    feedItemP2?.likeCount === 2 && feedItemP2?.commentCount === 1,
+    JSON.stringify(feedItemP2 && { like: feedItemP2.likeCount, comment: feedItemP2.commentCount }),
+  );
+  check(
+    "feed projeta providerId (follow/block/mute na UI)",
+    typeof feedItemP2?.providerId === "string" && feedItemP2.providerId.length > 0,
+  );
+
+  const detailPost = single(await user1Client.query(
+    `select public.get_public_social_post($1) as out`,
+    [postP2],
+  ));
+  check(
+    "get_public_social_post devolve o post publicado com contadores",
+    detailPost?.id === postP2 && detailPost?.likeCount === 2 && detailPost?.commentCount === 1,
+    JSON.stringify(detailPost && { id: detailPost.id }),
+  );
+  const detailMissing = single(await user1Client.query(
+    `select public.get_public_social_post($1) as out`,
+    [postDraft],
+  ));
+  check("get_public_social_post devolve null para rascunho", detailMissing === null);
+
+  const commentsForViewer = single(await user1Client.query(
+    `select public.get_public_social_comments($1, null, 20) as out`,
+    [postP2],
+  ));
+  check(
+    "comentários marcam mine apenas para o próprio autor",
+    commentsForViewer?.items?.every((item) => item.mine === true) === true,
+    JSON.stringify(commentsForViewer?.items),
+  );
+  const commentsForOther = single(await user2Client.query(
+    `select public.get_public_social_comments($1, null, 20) as out`,
+    [postP2],
+  ));
+  check(
+    "comentário alheio não vem marcado como mine",
+    commentsForOther?.items?.every((item) => item.mine === false) === true,
+  );
+
+  const authorPayload = single(await user1Client.query(
+    `select public.get_public_social_author($1) as out`,
+    ["engage-b"],
+  ));
+  check(
+    "get_public_social_author devolve autor publicado e seus posts",
+    authorPayload?.author?.slug === "engage-b" &&
+      Array.isArray(authorPayload?.posts) &&
+      authorPayload.posts.length >= 1,
+    JSON.stringify(authorPayload?.author),
+  );
+  check(
+    "autor do perfil traz providerId e categoria",
+    typeof authorPayload?.author?.providerId === "string" &&
+      typeof authorPayload?.author?.categorySlug === "string",
+  );
+  const authorHidden = single(await user1Client.query(
+    `select public.get_public_social_author($1) as out`,
+    ["engage-hidden"],
+  ));
+  check("autor não publicado devolve null", authorHidden === null);
+
   console.log(`\nresultado engagement: ${passed} passaram, ${failed} falharam`);
 } catch (error) {
   failed += 1;

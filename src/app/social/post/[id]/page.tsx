@@ -4,11 +4,13 @@ import { notFound } from "next/navigation";
 import styles from "../../social.module.css";
 import { AuthorAvatar, KindBadge, socialProfileHref } from "../../_components/atoms";
 import { DemoBanner } from "../../_components/demo-banner";
+import { CommentSection, LikeSaveBar, SafetyMenu } from "../../_components/engagement-actions";
 import { LikeButton, ShareButton } from "../../_components/interactions";
 import { PostVisual } from "../../_components/media";
 import { formatDuration, formatPrice, longDateTime } from "@/lib/social/format";
 import { socialKindMeta } from "@/lib/social/kinds";
 import { shareOrigin } from "@/lib/social/share-url";
+import { getPublicComments, getViewerState } from "@/server/social-engagement";
 import { getSocialPost } from "@/server/social";
 
 export const dynamic = "force-dynamic";
@@ -63,6 +65,12 @@ export default async function SocialPostPage({ params }: { params: Promise<{ id:
 
   const post = result.post;
   const service = post.service;
+  // Estado do espectador e comentários — null/vazio em modo demo ou anônimo.
+  const viewer = await getViewerState({
+    postIds: [post.id],
+    providerIds: [post.author.providerId].filter((id): id is string => Boolean(id)),
+  });
+  const comments = await getPublicComments(post.id);
   const price = formatPrice(service?.priceCents);
   const duration = formatDuration(service?.durationMinutes);
   const meta = [duration, price].filter(Boolean).join(" · ");
@@ -142,7 +150,16 @@ export default async function SocialPostPage({ params }: { params: Promise<{ id:
           ) : null}
 
           <div className={styles.actionsRow}>
-            <LikeButton baseLikes={post.metrics.likes} />
+            {viewer.authed ? (
+              <LikeSaveBar
+                postId={post.id}
+                initialLiked={viewer.engagement.likes.includes(post.id)}
+                initialLikeCount={post.metrics.likes}
+                initialSaved={viewer.engagement.saves.includes(post.id)}
+              />
+            ) : (
+              <LikeButton baseLikes={post.metrics.likes} />
+            )}
             <ShareButton
               title={`${post.author.displayName} no Marcou`}
               text={post.caption.slice(0, 120)}
@@ -153,6 +170,29 @@ export default async function SocialPostPage({ params }: { params: Promise<{ id:
           <Link className={`${styles.action} ${styles.actionPrimary}`} href={socialProfileHref(post.author.slug)}>
             Conhecer o profissional
           </Link>
+
+          {viewer.authed && post.author.providerId ? (
+            <SafetyMenu
+              providerId={post.author.providerId}
+              reportTargetKind="post"
+              reportTargetId={post.id}
+            />
+          ) : null}
+
+
+          {comments ? (
+            <CommentSection
+              postId={post.id}
+              initialItems={comments.items.map((item) => ({
+                id: item.id,
+                body: item.body,
+                authorName: item.authorName,
+                mine: item.mine,
+              }))}
+              initialHasMore={comments.hasMore}
+              initialCount={post.metrics.comments}
+            />
+          ) : null}
 
           <DemoBanner notice={result.demo.fixtureNotice} mode={result.demo.mode === "local" ? "local" : "deploy-preview"} />
         </div>

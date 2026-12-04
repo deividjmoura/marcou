@@ -4,11 +4,13 @@ import { notFound } from "next/navigation";
 import styles from "../../social.module.css";
 import { AuthorAvatar, socialPostHref } from "../../_components/atoms";
 import { DemoBanner } from "../../_components/demo-banner";
+import { FollowButton, SafetyMenu } from "../../_components/engagement-actions";
 import { ShareButton } from "../../_components/interactions";
 import { formatDuration, formatPrice, relativeTime } from "@/lib/social/format";
 import { socialKindMeta } from "@/lib/social/kinds";
 import type { SocialPost, SocialServiceLink } from "@/lib/social/types";
 import { shareOrigin } from "@/lib/social/share-url";
+import { getViewerState } from "@/server/social-engagement";
 import { getSocialAuthor } from "@/server/social";
 
 export const dynamic = "force-dynamic";
@@ -95,6 +97,15 @@ export default async function SocialAuthorPage({ params }: { params: Promise<{ s
   const shareUrl = `${await shareOrigin()}/social/p/${author.slug}`;
   const categories = [...new Set(posts.map((post) => socialKindMeta(post.kind).shortLabel))];
 
+  // Follow real e menu de segurança quando há backend + conta autenticada.
+  const viewerState = author.providerId
+    ? await getViewerState({ providerIds: [author.providerId] })
+    : null;
+  const followState =
+    author.providerId && viewerState?.authed
+      ? viewerState.engagement.following.includes(author.providerId)
+      : null;
+
   return (
     <main className={styles.page}>
       <Link className={styles.backLink} href="/social">
@@ -112,6 +123,13 @@ export default async function SocialAuthorPage({ params }: { params: Promise<{ s
               url={shareUrl}
               label="Compartilhar perfil"
             />
+            {author.providerId && followState !== null ? (
+              <FollowButton
+                providerId={author.providerId}
+                initialFollowing={followState}
+                initialFollowerCount={0}
+              />
+            ) : null}
           </div>
 
           <div>
@@ -134,6 +152,14 @@ export default async function SocialAuthorPage({ params }: { params: Promise<{ s
           </div>
         </div>
       </section>
+
+      {author.providerId && viewerState?.authed ? (
+        <SafetyMenu
+          providerId={author.providerId}
+          reportTargetKind="profile"
+          reportTargetId={author.providerId}
+        />
+      ) : null}
 
       <DemoBanner notice={result.demo.fixtureNotice} mode="deploy-preview" />
 

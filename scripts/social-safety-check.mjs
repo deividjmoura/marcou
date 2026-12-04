@@ -294,7 +294,7 @@ try {
   const anonFeed = single(await rpc(anonClient, "get_public_social_feed", []));
   check("anon continua vendo tudo (contrato da #90 preservado)", anonFeed?.items?.length === 2);
   const blockerFeed = single(
-    await rpc(ownerBClient, "get_public_social_feed", [null, null, 12, ownerB]),
+    await rpc(ownerBClient, "get_public_social_feed", []),
   );
   check(
     "quem bloqueou não vê o bloqueado no feed",
@@ -302,7 +302,7 @@ try {
     `recebeu ${JSON.stringify(blockerFeed?.items?.map((i) => i.authorSlug))}`,
   );
   const blockedTargetFeed = single(
-    await rpc(ownerAClient, "get_public_social_feed", [null, null, 12, ownerA]),
+    await rpc(ownerAClient, "get_public_social_feed", []),
   );
   check(
     "bloqueado também não vê quem o bloqueou (simétrico)",
@@ -316,13 +316,13 @@ try {
   );
   check("follow volta a ser permitido sem bloqueio", allowedAfterUnblock === true);
   const restoredFeed = single(
-    await rpc(ownerAClient, "get_public_social_feed", [null, null, 12, ownerA]),
+    await rpc(ownerAClient, "get_public_social_feed", []),
   );
   check("feed volta ao completo para o par desbloqueado", restoredFeed?.items?.length === 2);
 
   console.log("\n[feed com espectador: mute]");
   const noBlockFeed = single(
-    await rpc(user1Client, "get_public_social_feed", [null, null, 12, user1]),
+    await rpc(user1Client, "get_public_social_feed", []),
   );
   check("espectador sem bloqueio vê tudo", noBlockFeed?.items?.length === 2);
 
@@ -336,19 +336,19 @@ try {
     "não é possível silenciar a própria conta",
   );
   // Mute é assimétrico e silencioso: só o feed do muter muda.
-  const mutedFeed = single(await rpc(user1Client, "get_public_social_feed", [null, null, 12, user1]));
+  const mutedFeed = single(await rpc(user1Client, "get_public_social_feed", []));
   check(
     "feed do muter deixa de mostrar o mutado",
     mutedFeed?.items?.length === 1 && mutedFeed.items[0]?.authorSlug === "safety-b",
     `recebeu ${JSON.stringify(mutedFeed?.items?.map((i) => i.authorSlug))}`,
   );
   const mutedOthersFeed = single(
-    await rpc(user2Client, "get_public_social_feed", [null, null, 12, user2]),
+    await rpc(user2Client, "get_public_social_feed", []),
   );
   check("outro espectador não afetado pelo mute alheio", mutedOthersFeed?.items?.length === 2);
   const muteOff = single(await rpc(user1Client, "set_social_mute", [ownerA, false]));
   check("mute explícito desliga", muteOff?.muted === false);
-  const afterMuteOffFeed = single(await rpc(user1Client, "get_public_social_feed", [null, null, 12, user1]));
+  const afterMuteOffFeed = single(await rpc(user1Client, "get_public_social_feed", []));
   check("sem mute, feed do espectador volta ao completo", afterMuteOffFeed?.items?.length === 2);
   const muteRows = (await db.query(
     `select count(*)::int as n from public.social_mutes`,
