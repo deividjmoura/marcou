@@ -366,6 +366,6 @@ Relatório completo: [AUDITORIA-STAGING-RECONCILIACAO-2026-12-04.md](AUDITORIA-S
 
 ## Correção crítica de ambiente — 2026-12-04
 
-O responsável confirmou que a ref Supabase `peornypgltuueubmsucm` (`sa-east-1`) é o projeto de **PRODUÇÃO**. Registros anteriores que a chamavam de STAGING estavam incorretos. Todos os agentes devem tratar essa ref como produção e não executar migrations, SQL de escrita, testes persistentes ou alterações nela sem autorização explícita e específica. Um projeto staging separado não está identificado/confirmado. Fonte canônica: `docs/AMBIENTES-SUPABASE.md`.
+O responsável informou que a ref Supabase `peornypgltuueubmsucm` (`sa-east-1`) é provavelmente o projeto de **PRODUÇÃO**; por segurança, deve ser tratada como produção até confirmação explícita em contrário. Registros anteriores que a chamavam de STAGING estavam incorretos. Todos os agentes devem tratar essa ref como produção e não executar migrations, SQL de escrita, testes persistentes ou alterações nela sem autorização explícita e específica. Um projeto staging separado não está identificado/confirmado. Fonte canônica: `docs/AMBIENTES-SUPABASE.md`.
 
 A auditoria read-only de 04/12 foi realizada em PRODUÇÃO (consultas de histórico e metadados/schema); não houve escrita nem aplicação de migrations. O parecer continua NO-GO para migrations 26–29. Consulte `docs/AUDITORIA-PRODUCAO-RECONCILIACAO-2026-12-04.md`.
