@@ -38,6 +38,26 @@
   explícita do responsável nesta sessão). Sem deploy manual e sem migrations
   aplicadas.
 
+## Marcou Social — listas de conexões (Issue #92) — 04/12/2026
+
+- Migration `20261204130000_social_follow_lists.sql` (somente funções, sem
+  criar/alterar tabelas): RPC pública `get_public_provider_followers` com
+  projeção mínima que nunca expõe o uuid da conta (cursor opaco md5),
+  RPC privada `get_account_following` do próprio titular,
+  `get_social_follow_state` para botões em perfil/cards e
+  `social_follow_allowed` como ponto único de decisão de follow (o #103
+  estende essa função sem ciclos de dependência); `toggle_social_follow`
+  rederivado com comportamento idêntico. Contadores derivados por `count(*)`,
+  sem materializar em `providers` (área da Frente A).
+- Validação local: harness de engajamento 64/64, `test:db` completo verde
+  (10 harnesses), Vitest 70 arquivos / 593 testes, lint/typecheck/audit 0
+  falhas, build ok. Estados de botão em perfil/cards ficam para #86 (Frente A)
+  e #95, com o contrato pronto.
+- Prompt para agente de banco (staging/produção das migrations 26–30)
+  entregue ao responsável em `PROMPT-AGENTE-BANCO-DADOS.md` (fora do Git).
+- Nenhuma migration foi aplicada remotamente e nenhuma configuração de
+  Supabase, Netlify ou produção foi alterada.
+
 ## Google Calendar — Issue #29 — 25/11/2026
 
 - Branch `arena/9e68c2bb-marcou` integra `feat/29-google-calendar-sync`
