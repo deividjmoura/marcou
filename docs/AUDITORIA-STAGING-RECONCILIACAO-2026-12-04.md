@@ -1,3 +1,5 @@
+> **SUPERSEDIDO:** o nome deste arquivo reflete a classificação incorreta usada inicialmente. O projeto consultado é PRODUÇÃO, conforme confirmação do responsável em 04/12/2026. Use o relatório corrigido: [AUDITORIA-PRODUCAO-RECONCILIACAO-2026-12-04.md](AUDITORIA-PRODUCAO-RECONCILIACAO-2026-12-04.md). Não trate esta auditoria como evidência de staging.
+
 # Auditoria de reconciliação — Supabase STAGING — 2026-12-04
 
 ## Parecer executivo
