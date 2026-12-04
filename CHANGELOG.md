@@ -11,6 +11,8 @@ Toda Pull Request com mudanças relevantes deve atualizar a seção `## [Unrelea
 
 ### Corrigido
 
+- OCR de posts (#200): encerramento do worker com prazo próprio de 1 s e erro sanitizado. Falha ou demora em `terminate()` mantém a admissão bloqueada até a saída confirmada, sem permitir workers substitutos ilimitados; diagnósticos tardios não viram exceção bruta não tratada. Testes determinísticos cobrem inicialização/timeout, exclusão mútua, saída/erro, protocolo inválido e recuperação após saída confirmada, mantendo OCR real nas imagens de regressão.
+
 - Harness de engajamento sincroniza os dois INSERTs concorrentes com uma barreira PostgreSQL observável: `Promise.all` não garantia sobreposição e podia executar dois toggles sequenciais, causando falso negativo de contagem/unicidade. As asserções originais são preservadas e o teste agora comprova que ambas as sessões realmente se sobrepõem, sem sleeps.
 
 ### Segurança

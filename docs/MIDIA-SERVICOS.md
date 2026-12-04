@@ -141,6 +141,14 @@ Next; não há download de CDN em runtime. Uma inspeção por processo, worker
 terminado após uso, timeout total de 20 s, heap JS limitado a 256 MiB (WASM e
 libvips também consomem memória fora desse heap). Processo ocupado retém/retry. Falhas de upload podem deixar leases ativas;
 novas tentativas respeitam a quota e podem aguardar a expiração de uma hora.
+O encerramento do worker tem prazo próprio de 1 s além dos 20 s de OCR. Se
+`terminate()` falhar ou não confirmar a parada, retorna erro sanitizado e mantém
+a admissão bloqueada até o evento de saída. Se a saída nunca ocorrer, requer
+reciclagem do processo pelo operador/runtime; nunca se inicia um worker
+substituto ilimitadamente. Diagnósticos de erro tardios também são descartados.
+Testes com relógio/worker controlados verificam timeout de inicialização e
+encerramento, exclusão mútua, saída inesperada, mensagens de outros jobs e
+recuperação só após saída confirmada; testes de OCR real continuam separados.
 O limite de multipart das Server Actions é 21 MiB para até 4 × 5 MiB + campos;
 a validação server-side continua obrigatória.
 

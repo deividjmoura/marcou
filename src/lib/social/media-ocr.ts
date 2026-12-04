@@ -17,10 +17,17 @@ export async function recognizePostImage(bytes: Uint8Array): Promise<{ text: str
   busy = true;
   let worker: Worker | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let stopped = false;
+  const markStopped = () => { stopped = true; };
+  // Native worker errors outside an active protocol request must never become
+  // unhandled errors carrying raw diagnostics. Active requests reject below.
+  const discardWorkerError = () => undefined;
   try {
     worker = new Worker(require.resolve("tesseract.js/src/worker-script/node/index.js"), {
       stdout: true, stderr: true, resourceLimits: { maxOldGenerationSizeMb: 256 },
     });
+    worker.once("exit", markStopped);
+    worker.on("error", discardWorkerError);
     worker.stdout.resume();
     worker.stderr.resume();
     const active = worker;
@@ -55,7 +62,32 @@ export async function recognizePostImage(bytes: Uint8Array): Promise<{ text: str
     })]);
   } finally {
     if (timer) clearTimeout(timer);
-    if (worker) await worker.terminate();
-    busy = false;
+    if (!worker) {
+      busy = false;
+    } else {
+      const active = worker;
+      let shutdownTimer: ReturnType<typeof setTimeout> | undefined;
+      const release = () => {
+        active.off("exit", markStopped);
+        active.off("error", discardWorkerError);
+        busy = false;
+      };
+      try {
+        await Promise.race([
+          active.terminate(),
+          new Promise<never>((_, reject) => {
+            shutdownTimer = setTimeout(() => reject(new Error("ocr_shutdown_failed")), 1_000);
+          }),
+        ]);
+        release();
+      } catch {
+        // Do NOT admit a new worker until the old one is confirmed stopped.
+        // Otherwise repeated failures could bypass the one-worker resource bound.
+        if (stopped) release(); else active.once("exit", release);
+        throw new Error("ocr_shutdown_failed");
+      } finally {
+        if (shutdownTimer) clearTimeout(shutdownTimer);
+      }
+    }
   }
 }
