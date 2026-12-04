@@ -37,7 +37,12 @@ export default async function RootLayout({
   const initialTheme = resolveTheme(mode, "light");
 
   return (
-    <html lang="pt-BR" data-theme={mode === "system" ? "system" : initialTheme} data-theme-mode={mode}>
+    <html
+      lang="pt-BR"
+      data-theme={mode === "system" ? "system" : initialTheme}
+      data-theme-mode={mode}
+      data-scroll-behavior="smooth"
+    >
       <head>
         <Script id="marcou-theme-init" strategy="beforeInteractive">
           {themeInitScript}

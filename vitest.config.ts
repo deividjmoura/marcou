@@ -24,15 +24,15 @@ export default defineConfig({
         // Arquivos de estilo/tokens não têm execução lógica.
         "src/styles/**",
       ],
-      // Pisos reais medidos em 2026-11-29 (G9): linhas 59.45, statements 56.73,
-      // funções 53.81, branches 46.35. Ficam ~1 ponto abaixo do medido para não
-      // falhar por variação de instrumentação; subir os pisos é meta explícita,
-      // nunca reduzir. Abaixo destes valores o CI falha.
+      // Pisos reais medidos em 2026-12-04 (G9): linhas 60.46, statements 57.9,
+      // funções 54.43, branches 47.32. Ficam ~1,3–1,5 ponto abaixo do medido
+      // para não falhar por variação de instrumentação; subir os pisos é meta
+      // explícita, nunca reduzir. Abaixo destes valores o CI falha.
       thresholds: {
-        lines: 58,
-        statements: 55,
-        functions: 52,
-        branches: 45,
+        lines: 59,
+        statements: 56.5,
+        functions: 53,
+        branches: 46,
       },
     },
   },

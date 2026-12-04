@@ -39,13 +39,16 @@ export function FeedFilters({ filter, category, categories, basePath = "/social"
           </Link>
         );
       })}
+      {categories.length > 0 ? (
+        <span className={styles.chipSeparator} aria-hidden="true" />
+      ) : null}
       {categories.map((entry) => {
         const active = category === entry.slug;
         return (
           <Link
             key={entry.slug}
             href={buildHref(basePath, { filtro: filter, categoria: entry.slug })}
-            className={`${styles.chip} ${active ? styles.chipActive : ""}`}
+            className={`${styles.chip} ${styles.chipCategory} ${active ? styles.chipActive : ""}`}
             aria-current={active ? "true" : undefined}
             scroll={false}
           >
@@ -54,7 +57,11 @@ export function FeedFilters({ filter, category, categories, basePath = "/social"
         );
       })}
       {category ? (
-        <Link href={buildHref(basePath, { filtro: filter })} className={styles.chip} scroll={false}>
+        <Link
+          href={buildHref(basePath, { filtro: filter })}
+          className={`${styles.chip} ${styles.chipClear}`}
+          scroll={false}
+        >
           Limpar filtro
         </Link>
       ) : null}

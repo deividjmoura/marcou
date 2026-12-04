@@ -6,7 +6,7 @@ export function PostCardSkeleton() {
     <div className={styles.skeletonCard} aria-hidden="true">
       <div className={styles.postHead}>
         <div className={styles.skeletonCircle} />
-        <div style={{ display: "grid", gap: 8, flex: 1 }}>
+        <div className={styles.skeletonLines}>
           <div className={styles.skeletonLine} style={{ width: "42%" }} />
           <div className={styles.skeletonLine} style={{ width: "28%", height: 8 }} />
         </div>

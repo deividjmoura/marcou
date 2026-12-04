@@ -258,21 +258,37 @@ console.log("\n[concorrência 1: mesmo intervalo, apenas uma ativa]");
   check("apenas uma reserva ativa no intervalo", active.total === 1, `obteve ${active.total}`);
 }
 
-console.log("\n[concorrência 2: mesma chave, execução simultânea → sem duplicatas]");
+console.log("\n[concorrência 2: mesma chave, contas distintas → sem duplicatas]");
 {
+  // Contrato determinístico (Issue #202; autorização antes de replay em
+  // 20261116035000_fix_booking_idempotency_authorization.sql): com a mesma
+  // chave em contas diferentes, exatamente uma reserva é criada e a outra
+  // tentativa é rejeitada. O código da rejeição depende da sobreposição real
+  // das chamadas, e ambos os desfechos preservam o contrato:
+  // - slot_unavailable: as chamadas se sobrepõem e a segunda perde a corrida
+  //   de unicidade do intervalo;
+  // - forbidden: a primeira concluiu (commit) antes da consulta de replay da
+  //   segunda, que então é barrada por a reserva pertencer a outra conta.
+  // Forçar sobreposição exigiria alterar lógica de produção (sleep/barreira
+  // dentro do create_booking), o que a issue veda. Qualquer erro fora destes
+  // dois códigos continua sendo falha do harness.
   const key = `idem-conc-${uuid()}`;
   const attempts = await Promise.allSettled([
     createBooking(c1, D1_1030, key, "Idem1"),
     createBooking(c2, D1_1030, key, "Idem2"),
   ]);
   const fulfilled = attempts.filter((a) => a.status === "fulfilled");
-  const rejected = attempts.filter(
-    (a) =>
-      a.status === "rejected" &&
-      String(a.reason?.message).includes("slot_unavailable"),
+  const rejection = attempts.find((a) => a.status === "rejected");
+  const rejectionMessage = String(rejection?.reason?.message ?? "");
+  const rejectedWithContractCode = ["slot_unavailable", "forbidden"].some((code) =>
+    rejectionMessage.includes(code),
   );
   check("apenas uma reserva criada sob concorrência", fulfilled.length === 1, `obteve ${fulfilled.length}`);
-  check("a outra recebe slot_unavailable", rejected.length === 1, `obteve ${rejected.length}`);
+  check(
+    "a outra é rejeitada com slot_unavailable (sobreposição) ou forbidden (replay de outra conta)",
+    rejection !== undefined && rejectedWithContractCode,
+    `recebeu: ${rejectionMessage.slice(0, 120)}`,
+  );
   const rows = (
     await db.query(
       `select count(*)::int as total from public.bookings where provider_id = $1 and starts_at = $2`,
