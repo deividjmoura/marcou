@@ -350,3 +350,15 @@ dos commits, não omitidas.
 5. Decidir D12 (proteção da `main`) e publicar (ou não) uma GitHub Release —
    pergunta obrigatória do `AGENTS.md`.
 
+
+
+## Adendo de estado — reconciliação Supabase STAGING (2026-12-04)
+
+- **STAGING / migrations 1–4:** aplicadas em nível estrutural; migration 4 tem timestamp/nome remoto diferente do arquivo, mas SQL correspondente.
+- **Histórico de hardening:** bloqueado. Existe entrada remota `20261116030651 / 20261116030700_harden_security_definer_grants` sem arquivo atual; o arquivo atual `20261123133000...` contém SQL diferente.
+- **Migration 5 (autorização de replay):** não aplicada; a função remota ainda permite replay sem validar evento/proprietário.
+- **Migrations 26–29:** não aplicadas; tabelas/RPCs sociais e rate limit ausentes, Storage sem buckets.
+- **Validação local:** bloqueada por falha DNS ao clonar GitHub; `npm ci`, hashes e `test:db` não executados.
+- **Decisão:** NO-GO; nenhuma migration aplicada e nenhuma alteração em produção.
+
+Relatório completo: [AUDITORIA-STAGING-RECONCILIACAO-2026-12-04.md](AUDITORIA-STAGING-RECONCILIACAO-2026-12-04.md).
