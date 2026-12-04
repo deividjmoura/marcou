@@ -174,6 +174,28 @@ const MATRIX = {
     authenticated: ["SELECT", "INSERT", "UPDATE", "DELETE"],
     service_role: ["ALL"],
   },
+  // Marcou Social — engajamento (#90): grafo e interações da própria conta;
+  // comentários não têm DELETE (exclusão é lógica, via UPDATE/RPC).
+  social_follows: {
+    anon: [],
+    authenticated: ["SELECT", "INSERT", "DELETE"],
+    service_role: ["ALL"],
+  },
+  social_reactions: {
+    anon: [],
+    authenticated: ["SELECT", "INSERT", "DELETE"],
+    service_role: ["ALL"],
+  },
+  social_saves: {
+    anon: [],
+    authenticated: ["SELECT", "INSERT", "DELETE"],
+    service_role: ["ALL"],
+  },
+  social_comments: {
+    anon: [],
+    authenticated: ["SELECT", "INSERT", "UPDATE"],
+    service_role: ["ALL"],
+  },
 };
 
 const OBJECTS = Object.keys(MATRIX);

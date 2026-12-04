@@ -1,6 +1,35 @@
 # Marcou — estado atual e continuidade
 
-Última atualização: 25/11/2026
+Última atualização: 04/12/2026
+
+## Marcou Social — engajamento (Issue #90) — 04/12/2026
+
+- Rodada da Frente B (conteúdo social) na branch `arena/427b4d91-marcou`,
+  baseada na `main` `214292b` (v0.2.0). Divisão de frentes acordada com o
+  responsável: Frente A (perfis/mídia/descoberta/agenda) em outra branch;
+  esta entrega toca apenas a área social da Frente B e os arquivos
+  compartilhados declarados (CHANGELOG, matriz de privilégios, allowlists,
+  `test:db`, índice de docs, inventário de migrations).
+- Migration aditiva `20261204100000_social_engagement_schema.sql`
+  cria `social_follows`, `social_reactions`, `social_saves`, `social_comments`
+  com RLS por `auth.uid()` e contadores transacionais em `social_posts`
+  (trigger), RPCs de toggle idempotentes, comentário com exclusão lógica
+  auditável, RPC pública de comentários com projeção mínima e reconciliação
+  exclusiva de `service_role`. Detalhes e rollback:
+  `docs/SCHEMA-ENGAJAMENTO-SOCIAL.md`.
+- Validação local: harness novo `social-engagement-check` 52/52,
+  `privileges-check` (before/after) conforme o contrato, `rls-isolation` 81/81,
+  `identity` 32/0, `discovery` 40/0, `calendar` 119/0, `rate-limit` 30/0,
+  lint 0 erros, typecheck 0 erros, `audit` 0 falhas e build com sucesso.
+- **Regressão pré-existente na `main` (não desta PR), reproduzida na `main`
+  limpa:** testes com datas fixas `2026-12-01..04` venceram em 04/12/2026 —
+  `src/domain/bookings/availability.test.ts` (6 falhas),
+  `scripts/db-check.mjs` (`slot_in_the_past`, interrompe a cadeia
+  `npm run test:db`), `social-foundation-check` (51/1) e
+  `booking-concurrency` (18/7). Correção pertence à área de bookings;
+  a cadeia completa volta a ser obrigatória assim que a data for corrigida.
+- Nenhuma migration foi aplicada remotamente e nenhuma configuração de
+  Supabase, Netlify ou produção foi alterada.
 
 ## Google Calendar — Issue #29 — 25/11/2026
 
