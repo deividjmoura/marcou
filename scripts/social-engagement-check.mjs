@@ -276,25 +276,40 @@ try {
   const like2 = single(await rpc(user1Client, "toggle_social_reaction", [postP1, "like"]));
   check("repetição de reação desativa (toggle idempotente)", like2?.active === false && like2?.likeCount === 0, JSON.stringify(like2));
 
-  await Promise.all([
+  // Corrida determinística em invariantes, não em resultado exato (lição da
+  // #202): dependendo da intercalação, o DELETE da segunda chamada pode esperar
+  // o commit da primeira e remover a linha recém-criada — o resultado é 0 ou 1
+  // reação, jamais duplicata, com o contador sempre reconciliado pelo trigger.
+  const raceResults = await Promise.allSettled([
     raceClientA.query(`select public.toggle_social_reaction($1, 'like')`, [postP1]),
     raceClientB.query(`select public.toggle_social_reaction($1, 'like')`, [postP1]),
   ]);
+  void raceResults;
   const doubleToggle = (await db.query(
     `select count(*)::int as n, (select like_count from public.social_posts where id = $1) as c
        from public.social_reactions where post_id = $1`,
     [postP1],
   )).rows[0];
-  check("toggles concorrentes deixam exatamente 1 reação e contador 1", doubleToggle.n === 1 && doubleToggle.c === 1, `n=${doubleToggle.n} c=${doubleToggle.c}`);
-
-  await expectError(
-    "insert direto duplicado viola unicidade",
-    () => user1Client.query(
-      `insert into public.social_reactions (post_id, user_id, kind) values ($1, $2, 'like')`,
-      [postP1, user1],
-    ),
-    "duplicate key value",
+  check(
+    "toggles concorrentes não criam duplicatas e o contador converge",
+    doubleToggle.n === doubleToggle.c && doubleToggle.n <= 1,
+    `n=${doubleToggle.n} c=${doubleToggle.c}`,
   );
+  if (doubleToggle.n === 1) {
+    await expectError(
+      "insert direto duplicado viola unicidade",
+      () => user1Client.query(
+        `insert into public.social_reactions (post_id, user_id, kind) values ($1, $2, 'like')`,
+        [postP1, user1],
+      ),
+      "duplicate key value",
+    );
+  }
+
+  // Estado determinístico para as verificações seguintes.
+  await db.query(`delete from public.social_reactions where post_id = $1`, [postP1]);
+  await db.query(`update public.social_posts set like_count = 0 where id = $1`, [postP1]);
+  await rpc(user1Client, "toggle_social_reaction", [postP1, "like"]);
 
   const ownerLike = single(await rpc(ownerAClient, "toggle_social_reaction", [postP1, "like"]));
   check("autor pode reagir à própria publicação", ownerLike?.active === true && ownerLike?.likeCount === 2);
@@ -671,6 +686,136 @@ try {
   check(
     "projeção pública só traz comentários visíveis",
     stillVisible?.items?.length === 1,
+  );
+
+  console.log("\n[criação real de publicações (#91)]");
+  const serviceAEngage = (
+    await db.query(
+      `insert into public.services (provider_id, name, duration_minutes, price_cents, deposit_cents, buffer_minutes, is_active)
+       values ($1, 'Serviço Engage A', 60, 8000, 2000, 10, true) returning id`,
+      [providerA],
+    )
+  ).rows[0].id;
+  const serviceBOther = (
+    await db.query(
+      `insert into public.services (provider_id, name, duration_minutes, price_cents, is_active)
+       values ($1, 'Serviço Engage B', 45, 5000, true) returning id`,
+      [providerB],
+    )
+  ).rows[0].id;
+
+  const myProvider = single(await rpc(ownerAClient, "get_my_social_provider", []));
+  check(
+    "get_my_social_provider devolve o perfil do titular com serviços ativos",
+    myProvider?.providerId === providerA &&
+      myProvider?.slug === "engage-a" &&
+      Array.isArray(myProvider?.services) &&
+      myProvider.services.some((service) => service.id === serviceAEngage),
+    JSON.stringify(myProvider && { slug: myProvider.slug, services: myProvider.services?.length }),
+  );
+  const noProvider = single(await rpc(user1Client, "get_my_social_provider", []));
+  check("conta sem perfil profissional devolve null", noProvider === null);
+  await expectError(
+    "anon não executa get_my_social_provider",
+    () => anonClient.query(`select public.get_my_social_provider()`),
+    "permission denied for function",
+  );
+
+  const createdTip = single(await rpc(ownerAClient, "create_social_post", [
+    "tip",
+    "Dica real de manutenção publicada pelo profissional no social",
+    null,
+    "cabelo",
+  ]));
+  check(
+    "create_social_post publica tipo de texto com categoria válida",
+    createdTip?.status === "published" && typeof createdTip?.postId === "string",
+    JSON.stringify(createdTip),
+  );
+  const feedWithCreated = single(await anonClient.query(
+    `select public.get_public_social_feed(null, null, 24) as out`,
+  ));
+  const createdInFeed = (feedWithCreated?.items ?? []).find((item) => item.id === createdTip?.postId);
+  check(
+    "post criado aparece no feed público com categoria e contadores zerados",
+    createdInFeed?.categorySlug === "cabelo" && createdInFeed?.likeCount === 0,
+    JSON.stringify(createdInFeed && { cat: createdInFeed.categorySlug }),
+  );
+
+  const createdService = single(await rpc(ownerAClient, "create_social_post", [
+    "service",
+    "Divulgação real do serviço vinculado ao agendamento",
+    serviceAEngage,
+    null,
+  ]));
+  check(
+    "create_social_post aceita serviço do próprio prestador",
+    createdService?.status === "published",
+    JSON.stringify(createdService),
+  );
+  await expectError(
+    "serviço de outro prestador é negado no vínculo",
+    () => rpc(ownerAClient, "create_social_post", ["service", "Tentativa de vínculo com serviço alheio", serviceBOther, null]),
+    "serviço não disponível para vínculo",
+  );
+  await expectError(
+    "categoria inexistente é negada",
+    () => rpc(ownerAClient, "create_social_post", ["tip", "Dica com categoria que não existe na taxonomia", null, "nao-existe"]),
+    "categoria não encontrada",
+  );
+  await expectError(
+    "legenda abaixo de 12 caracteres é negada",
+    () => rpc(ownerAClient, "create_social_post", ["tip", "curta!", null, null]),
+    "legenda deve ter entre",
+  );
+  await expectError(
+    "legenda acima de 600 caracteres é negada",
+    () => rpc(ownerAClient, "create_social_post", ["tip", "x".repeat(601), null, null]),
+    "legenda deve ter entre",
+  );
+  await expectError(
+    "tipo com mídia é negado até existir pipeline de upload (#84)",
+    () => rpc(ownerAClient, "create_social_post", ["result", "Resultado precisa de imagem para ser criado", null, null]),
+    "tipo não disponível sem mídia",
+  );
+  await expectError(
+    "conta sem perfil profissional não cria publicação",
+    () => rpc(user1Client, "create_social_post", ["tip", "Dica de uma conta que não é prestadora", null, null]),
+    "perfil profissional não encontrado",
+  );
+  await expectError(
+    "anon não cria publicação",
+    () => anonClient.query(`select public.create_social_post('tip', 'Dica anônima de teste aqui', null, null)`),
+    "permission denied for function",
+  );
+
+  const myPosts = single(await rpc(ownerAClient, "get_my_social_posts", []));
+  check(
+    "get_my_social_posts lista as próprias publicações com status",
+    (myPosts?.items ?? []).some((item) => item.id === createdTip?.postId && item.status === "published"),
+    JSON.stringify(myPosts?.items?.length),
+  );
+
+  const toDraft = single(await rpc(ownerAClient, "set_social_post_status", [createdTip?.postId, "draft"]));
+  check("titular volta publicação a rascunho", toDraft?.status === "draft");
+  const afterDraftFeed = single(await anonClient.query(
+    `select public.get_public_social_feed(null, null, 24) as out`,
+  ));
+  check(
+    "rascunho some do feed público",
+    (afterDraftFeed?.items ?? []).every((item) => item.id !== createdTip?.postId),
+  );
+  const backToPublished = single(await rpc(ownerAClient, "set_social_post_status", [createdTip?.postId, "published"]));
+  check("titular republica", backToPublished?.status === "published");
+  await expectError(
+    "status de moderação não é manipulável pelo titular",
+    () => rpc(ownerAClient, "set_social_post_status", [createdTip?.postId, "pending"]),
+    "status não disponível para o titular",
+  );
+  await expectError(
+    "publicação de outro titular não é alterável",
+    () => rpc(user1Client, "set_social_post_status", [createdTip?.postId, "draft"]),
+    "publicação não encontrada",
   );
 
   console.log("\n[leituras de engajamento para a UI real (#93)]");

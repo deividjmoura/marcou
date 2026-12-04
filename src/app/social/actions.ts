@@ -42,6 +42,11 @@ const REPORT_REASONS = z.enum([
   "other",
 ]);
 
+/** Tipos publicáveis sem mídia (pipeline de imagem é a #84). */
+const TEXT_POST_KINDS = z.enum(["service", "news", "tip"]);
+/** Gestão do próprio conteúdo; moderação (#105) tem status próprios. */
+const OWNER_POST_STATUS = z.enum(["draft", "published", "archived"]);
+
 async function actionContext(): Promise<
   { ok: false; result: EngagementResult } | { ok: true; supabase: Awaited<ReturnType<typeof createClient>> }
 > {
@@ -76,6 +81,14 @@ function failureToResult(error: unknown, fallback: string): EngagementResult {
     "não é possível bloquear a própria conta",
     "não é possível silenciar a própria conta",
     "perfil não encontrado",
+    "perfil profissional não encontrado",
+    "tipo não disponível sem mídia",
+    "legenda deve ter entre",
+    "categoria não encontrada",
+    "serviço não disponível para vínculo",
+    "status não disponível para o titular",
+    "publicação não encontrada",
+    "publicação em moderação",
     "descrição excede o limite",
     "motivo não suportado",
     "tipo de alvo não suportado",
@@ -272,5 +285,69 @@ export async function reportAction(
     return { ok: true, state: (data ?? {}) as Record<string, unknown> };
   } catch (error) {
     return failureToResult(error, "Não foi possível registrar a denúncia.");
+  }
+}
+
+export async function createPostAction(
+  kind: string,
+  caption: string,
+  serviceId: string | null,
+  categorySlug: string | null,
+): Promise<EngagementResult> {
+  const parsedKind = TEXT_POST_KINDS.safeParse(kind);
+  const parsedService = serviceId ? z.string().uuid().safeParse(serviceId) : null;
+  const trimmed = caption.trim();
+  if (!parsedKind.success) {
+    return { ok: false, message: "Tipo não disponível sem mídia (em breve com o pipeline de imagens)." };
+  }
+  if (parsedService && !parsedService.success) {
+    return { ok: false, message: "Serviço inválido." };
+  }
+  if (trimmed.length < 12 || trimmed.length > 600) {
+    return { ok: false, message: "Legenda deve ter entre 12 e 600 caracteres." };
+  }
+  const context = await actionContext();
+  if (!context.ok) return context.result;
+
+  try {
+    const { data, error } = await context.supabase.rpc("create_social_post", {
+      p_kind: kind,
+      p_caption: trimmed,
+      p_service_id: serviceId ?? null,
+      p_category_slug: categorySlug ?? null,
+    });
+    if (error) return failureToResult(error, "Não foi possível publicar.");
+    revalidateSocial();
+    return { ok: true, state: (data ?? {}) as Record<string, unknown> };
+  } catch (error) {
+    return failureToResult(error, "Não foi possível publicar.");
+  }
+}
+
+export async function setPostStatusAction(
+  postId: string,
+  status: string,
+): Promise<EngagementResult> {
+  const parsedPost = z.string().uuid().safeParse(postId);
+  const parsedStatus = OWNER_POST_STATUS.safeParse(status);
+  if (!parsedPost.success) {
+    return { ok: false, message: "Publicação inválida." };
+  }
+  if (!parsedStatus.success) {
+    return { ok: false, message: "Status não disponível para o titular." };
+  }
+  const context = await actionContext();
+  if (!context.ok) return context.result;
+
+  try {
+    const { data, error } = await context.supabase.rpc("set_social_post_status", {
+      p_post_id: postId,
+      p_status: status,
+    });
+    if (error) return failureToResult(error, "Não foi possível atualizar a publicação.");
+    revalidateSocial();
+    return { ok: true, state: (data ?? {}) as Record<string, unknown> };
+  } catch (error) {
+    return failureToResult(error, "Não foi possível atualizar a publicação.");
   }
 }

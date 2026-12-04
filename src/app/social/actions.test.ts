@@ -24,8 +24,10 @@ vi.mock("@/lib/supabase/server", () => ({
 }));
 
 import {
+  createPostAction,
   reportAction,
   setMuteAction,
+  setPostStatusAction,
   submitCommentAction,
   toggleBlockAction,
   toggleFollowAction,
@@ -144,6 +146,54 @@ describe("mapeamento das RPCs", () => {
     const longDescription = await reportAction("post", UUID, "spam", "x".repeat(1001));
     expect(longDescription.ok).toBe(false);
     expect(longDescription.message).toContain("1000");
+  });
+
+  it("criação real valida tipo sem mídia, tamanho e uuid do serviço", async () => {
+    rpc.mockResolvedValue({ data: { postId: "post-1", status: "published" }, error: null });
+    const ok = await createPostAction("tip", "Dica real publicada pelo profissional", null, "cabelo");
+    expect(rpc).toHaveBeenCalledWith("create_social_post", {
+      p_kind: "tip",
+      p_caption: "Dica real publicada pelo profissional",
+      p_service_id: null,
+      p_category_slug: "cabelo",
+    });
+    expect(ok.ok).toBe(true);
+    expect(ok.state).toEqual({ postId: "post-1", status: "published" });
+
+    const mediaKind = await createPostAction("result", "Resultado exige imagem no pipeline", null, null);
+    expect(mediaKind.ok).toBe(false);
+    expect(mediaKind.message).toContain("sem mídia");
+
+    const short = await createPostAction("tip", "curta!", null, null);
+    expect(short.ok).toBe(false);
+
+    const invalidService = await createPostAction("service", "Divulgação com serviço inválido", "svc-nao-uuid", null);
+    expect(invalidService.ok).toBe(false);
+    expect(rpc).toHaveBeenCalledTimes(1);
+  });
+
+  it("gestão de status só aceita estados do titular", async () => {
+    rpc.mockResolvedValue({ data: { postId: "post-1", status: "draft" }, error: null });
+    const ok = await setPostStatusAction("0d1a8900-0000-4000-8000-000000000009", "draft");
+    expect(rpc).toHaveBeenCalledWith("set_social_post_status", {
+      p_post_id: "0d1a8900-0000-4000-8000-000000000009",
+      p_status: "draft",
+    });
+    expect(ok.ok).toBe(true);
+
+    const moderation = await setPostStatusAction("0d1a8900-0000-4000-8000-000000000009", "pending");
+    expect(moderation.ok).toBe(false);
+    expect(moderation.message).toContain("não disponível para o titular");
+
+    const rejected = await setPostStatusAction("0d1a8900-0000-4000-8000-000000000009", "rejected");
+    expect(rejected.ok).toBe(false);
+  });
+
+  it("erro de criação mapeado para mensagem conhecida", async () => {
+    rpc.mockRejectedValue(new Error("tipo não disponível sem mídia (em breve com o pipeline de imagens)"));
+    const result = await createPostAction("result", "Resultado exige imagem no pipeline", null, null);
+    expect(result.ok).toBe(false);
+    expect(result.message).toContain("sem mídia");
   });
 
   it("erro desconhecido do banco vira fallback genérico", async () => {

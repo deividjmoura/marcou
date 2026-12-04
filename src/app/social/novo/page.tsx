@@ -3,7 +3,9 @@ import Link from "next/link";
 import styles from "../social.module.css";
 import { DemoBanner } from "../_components/demo-banner";
 import { Composer, type ComposerServiceOption } from "./composer";
+import { MyPostsPanel } from "./my-posts";
 import { shareOrigin } from "@/lib/social/share-url";
+import { getMySocialPosts, getMySocialProvider } from "@/server/social-engagement";
 import { getSocialFeed } from "@/server/social";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +18,13 @@ export const metadata: Metadata = {
 export default async function NewSocialPostPage() {
   const [feed, origin] = await Promise.all([getSocialFeed({ limit: 24 }), shareOrigin()]);
 
-  if (feed.status === "unavailable") {
+  // Modo real: backend habilitado + conta autenticada com perfil profissional.
+  // A criação vale para os tipos sem mídia; o demo permanece para o resto.
+  const provider = await getMySocialProvider();
+  const realMode = provider !== null;
+  const myPosts = realMode ? ((await getMySocialPosts()) ?? []) : [];
+
+  if (feed.status === "unavailable" && !realMode) {
     return (
       <main className={styles.page}>
         <section className={styles.emptyState}>
@@ -40,22 +48,34 @@ export default async function NewSocialPostPage() {
     );
   }
 
-  // Serviços disponíveis para vínculo. Na demonstração, vêm do próprio conteúdo
-  // fictício; com o backend real, serão os serviços ativos do profissional logado.
-  const services = new Map<string, ComposerServiceOption>();
-  for (const post of feed.posts) {
-    const service = post.service;
-    if (service?.name && !services.has(service.name)) {
-      services.set(service.name, {
-        id: service.id ?? service.name,
-        name: service.name,
-        durationMinutes: service.durationMinutes ?? null,
-        priceCents: service.priceCents ?? null,
-      });
+  // Serviços disponíveis para vínculo. No modo real, os serviços ativos do
+  // próprio profissional (RPC get_my_social_provider); na demo, o conteúdo
+  // fictício da própria feed.
+  let services: ComposerServiceOption[] = [];
+  if (realMode && provider) {
+    services = provider.services.map((service) => ({
+      id: service.id,
+      name: service.name,
+      durationMinutes: service.durationMinutes,
+      priceCents: service.priceCents,
+    }));
+  } else if (feed.status === "ready") {
+    const unique = new Map<string, ComposerServiceOption>();
+    for (const post of feed.posts) {
+      const service = post.service;
+      if (service?.name && !unique.has(service.name)) {
+        unique.set(service.name, {
+          id: service.id ?? service.name,
+          name: service.name,
+          durationMinutes: service.durationMinutes ?? null,
+          priceCents: service.priceCents ?? null,
+        });
+      }
     }
+    services = [...unique.values()];
   }
 
-  const authorName = "Seu perfil profissional";
+  const authorName = provider?.displayName ?? "Seu perfil profissional";
 
   return (
     <main className={styles.page}>
@@ -81,9 +101,21 @@ export default async function NewSocialPostPage() {
         </div>
       </header>
 
-      <DemoBanner notice={feed.demo.fixtureNotice} mode={feed.demo.mode === "local" ? "local" : "deploy-preview"} />
+      {realMode ? null : (
+        <DemoBanner
+          notice={feed.demo.fixtureNotice}
+          mode={feed.demo.mode === "local" ? "local" : "deploy-preview"}
+        />
+      )}
 
-      <Composer services={[...services.values()]} authorName={authorName} />
+      <Composer
+        services={services}
+        authorName={authorName}
+        realMode={realMode}
+        profileSlug={provider?.slug ?? null}
+      />
+
+      {realMode ? <MyPostsPanel posts={myPosts} /> : null}
     </main>
   );
 }
