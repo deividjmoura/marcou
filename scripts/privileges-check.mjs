@@ -196,6 +196,23 @@ const MATRIX = {
     authenticated: ["SELECT", "INSERT", "UPDATE"],
     service_role: ["ALL"],
   },
+  // Marcou Social — segurança (#103): block/mute manipuláveis pelo próprio
+  // titular; denúncia não tem UPDATE/DELETE do autor (retenção/trilha #105).
+  social_blocks: {
+    anon: [],
+    authenticated: ["SELECT", "INSERT", "DELETE"],
+    service_role: ["ALL"],
+  },
+  social_mutes: {
+    anon: [],
+    authenticated: ["SELECT", "INSERT", "DELETE"],
+    service_role: ["ALL"],
+  },
+  social_reports: {
+    anon: [],
+    authenticated: ["SELECT", "INSERT"],
+    service_role: ["ALL"],
+  },
 };
 
 const OBJECTS = Object.keys(MATRIX);

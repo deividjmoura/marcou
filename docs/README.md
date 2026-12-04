@@ -91,6 +91,7 @@
 | [`SOCIAL-EXPERIENCIA.md`](SOCIAL-EXPERIENCIA.md) | Entrega da experiência navegável (feed, perfil, detalhe, compositor) e o que é demo. |
 | [`PROPOSTA-SCHEMA-SOCIAL.md`](PROPOSTA-SCHEMA-SOCIAL.md) | Proposta de schema de publicações/mídia (não aplicada; aguarda decisão). |
 | [`SCHEMA-ENGAJAMENTO-SOCIAL.md`](SCHEMA-ENGAJAMENTO-SOCIAL.md) | Schema de engajamento social (#90): follows, reações, comentários, salvos, contadores e RPCs. |
+| [`SCHEMA-SEGURANCA-SOCIAL.md`](SCHEMA-SEGURANCA-SOCIAL.md) | Controles de segurança social (#103): bloquear, silenciar, denunciar, enforcement no servidor e privacidade do denunciante. |
 
 ## Legal e privacidade
 
