@@ -16,6 +16,7 @@ import {
 import { formatDuration, formatPrice } from "@/lib/social/format";
 import { SOCIAL_KIND_LIST, socialKindMeta } from "@/lib/social/kinds";
 import type { SocialPostKind } from "@/lib/social/types";
+import { createPostAction } from "../actions";
 
 export interface ComposerServiceOption {
   id: string;
@@ -27,6 +28,10 @@ export interface ComposerServiceOption {
 interface ComposerProps {
   services: ComposerServiceOption[];
   authorName: string;
+  /** Backend real + conta autenticada: publica de verdade (tipos sem mídia). */
+  realMode?: boolean;
+  /** Slug do perfil para o link de confirmação no modo real. */
+  profileSlug?: string | null;
 }
 
 function aspectFromSize(width: number, height: number): ComposerMediaDraft["aspect"] {
@@ -41,10 +46,11 @@ const KIND_HINT: Partial<Record<SocialPostKind, string>> = {
   product: "Sem preço estampado na foto.",
 };
 
-export function Composer({ services, authorName }: ComposerProps) {
+export function Composer({ services, authorName, realMode = false, profileSlug = null }: ComposerProps) {
   const [draft, setDraft] = useState<ComposerDraft>({ ...EMPTY_COMPOSER_DRAFT });
   const [touched, setTouched] = useState(false);
   const [phase, setPhase] = useState<"editing" | "publishing" | "published">("editing");
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const captionId = useId();
   const altIdPrefix = useId();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -132,7 +138,7 @@ export function Composer({ services, authorName }: ComposerProps) {
     setPhase("editing");
   }
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setTouched(true);
     if (!validation.valid) {
@@ -141,22 +147,54 @@ export function Composer({ services, authorName }: ComposerProps) {
       return;
     }
 
-    // Não há persistência: o schema social ainda não existe. A interface
-    // informa isso de forma explícita em vez de simular "publicado".
     setPhase("publishing");
-    window.setTimeout(() => setPhase("published"), 450);
+    setSubmitError(null);
+
+    if (!realMode) {
+      // Demonstração: nada é enviado ao servidor — a interface informa isso
+      // de forma explícita em vez de simular "publicado".
+      window.setTimeout(() => setPhase("published"), 450);
+      return;
+    }
+
+    // Modo real: cria a publicação (tipos sem mídia) via server action
+    // fail-closed; o estado devolvido pela RPC decide a confirmação.
+    const result = await createPostAction(
+      draft.kind,
+      draft.caption,
+      draft.serviceId ?? null,
+      null,
+    );
+    if (result.ok) {
+      setPhase("published");
+      return;
+    }
+    setPhase("editing");
+    setSubmitError(result.message ?? "Não foi possível publicar.");
   }
 
   if (phase === "published") {
     return (
       <section className={styles.formCard} aria-live="polite">
         <div className={styles.successCard}>
-          <strong>Prévia da publicação concluída</strong>
-          <span>
-            A interface está pronta, mas <b>nada foi enviado ao servidor</b>: o schema social
-            (posts, mídia e moderação) ainda depende de aprovação. Quando ele existir, este
-            mesmo botão publica de verdade.
-          </span>
+          {realMode ? (
+            <>
+              <strong>Publicação criada</strong>
+              <span>
+                Publicada no seu perfil social. Tipos com imagem entram quando o pipeline de
+                upload for liberado; a moderação (#105) acompanha o conteúdo publicado.
+              </span>
+            </>
+          ) : (
+            <>
+              <strong>Prévia da publicação concluída</strong>
+              <span>
+                A interface está pronta, mas <b>nada foi enviado ao servidor</b>: o schema social
+                (posts, mídia e moderação) ainda depende de aprovação. Quando ele existir, este
+                mesmo botão publica de verdade.
+              </span>
+            </>
+          )}
         </div>
         <div className={styles.publishBar}>
           <button type="button" className={styles.primaryButton} onClick={resetDraft}>
@@ -165,6 +203,11 @@ export function Composer({ services, authorName }: ComposerProps) {
           <Link className={styles.ghostButton} href="/social">
             Voltar para o feed
           </Link>
+          {realMode && profileSlug ? (
+            <Link className={styles.ghostButton} href={`/social/p/${profileSlug}`}>
+              Ver no seu perfil
+            </Link>
+          ) : null}
         </div>
       </section>
     );
@@ -184,6 +227,8 @@ export function Composer({ services, authorName }: ComposerProps) {
                   type="button"
                   className={`${styles.kindOption} ${active ? styles.kindOptionActive : ""}`}
                   aria-pressed={active}
+                  disabled={realMode && meta.requiresMedia}
+                  title={realMode && meta.requiresMedia ? "Precisa de imagem — em breve" : undefined}
                   onClick={() => setDraft((current) => ({ ...current, kind: meta.kind }))}
                 >
                   <span className={styles.kindOptionTitle}>
@@ -233,10 +278,18 @@ export function Composer({ services, authorName }: ComposerProps) {
 
         <div className={styles.field}>
           <span className={styles.label}>Imagens</span>
-          <p className={styles.hint}>
-            Até {MAX_MEDIA_ITEMS} imagens, sem telefone, preço estampado, marca d&apos;água ou
-            dado de cliente. A proporção é detectada automaticamente.
-          </p>
+          {realMode ? (
+            <p className={styles.hint}>
+              Publicações com imagem (resultado, antes/depois, produto e portfólio) entram quando
+              o pipeline de upload for liberado. Por enquanto, publique os tipos de texto:
+              serviço, novidade e dica.
+            </p>
+          ) : (
+            <>
+              <p className={styles.hint}>
+                Até {MAX_MEDIA_ITEMS} imagens, sem telefone, preço estampado, marca d&apos;água ou
+                dado de cliente. A proporção é detectada automaticamente.
+              </p>
 
           <input
             ref={fileInputRef}
@@ -293,11 +346,13 @@ export function Composer({ services, authorName }: ComposerProps) {
             </div>
           ) : null}
 
-          {showErrors && (validation.errors.media || validation.errors.mediaAlt) ? (
-            <p className={styles.errorText} role="alert" data-composer-error="true" tabIndex={-1}>
-              {validation.errors.media ?? validation.errors.mediaAlt}
-            </p>
-          ) : null}
+              {showErrors && (validation.errors.media || validation.errors.mediaAlt) ? (
+                <p className={styles.errorText} role="alert" data-composer-error="true" tabIndex={-1}>
+                  {validation.errors.media ?? validation.errors.mediaAlt}
+                </p>
+              ) : null}
+            </>
+          )}
         </div>
 
         {services.length > 0 ? (
@@ -350,7 +405,7 @@ export function Composer({ services, authorName }: ComposerProps) {
 
         <div className={styles.publishBar}>
           <button type="submit" className={styles.primaryButton} disabled={phase === "publishing"}>
-            {phase === "publishing" ? "Preparando prévia…" : "Revisar e publicar"}
+            {phase === "publishing" ? (realMode ? "Publicando…" : "Preparando prévia…") : realMode ? "Publicar" : "Revisar e publicar"}
           </button>
           <Link
             className={styles.ghostButton}
@@ -362,10 +417,15 @@ export function Composer({ services, authorName }: ComposerProps) {
             Cancelar
           </Link>
         </div>
+        {submitError ? (
+          <p className={styles.errorText} role="alert">
+            {submitError}
+          </p>
+        ) : null}
         <p className={styles.hint}>
-          Publicação real depende do schema social aprovado. Nesta demonstração, a revisão não
-          grava nada. O rascunho não sobrevive a recarregar a página — ao sair com alterações,
-          pedimos confirmação para evitar perda acidental.
+          {realMode
+            ? "Publicação real: o texto vai para o seu perfil social. Mídia e moderação avançada chegam nas próximas etapas."
+            : "Publicação real depende do schema social aprovado. Nesta demonstração, a revisão não grava nada. O rascunho não sobrevive a recarregar a página — ao sair com alterações, pedimos confirmação para evitar perda acidental."}
         </p>
       </form>
 

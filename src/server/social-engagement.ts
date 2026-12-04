@@ -142,3 +142,102 @@ export async function getPublicComments(
     return null;
   }
 }
+
+export interface MySocialService {
+  id: string;
+  name: string;
+  durationMinutes: number | null;
+  priceCents: number | null;
+}
+
+export interface MySocialProvider {
+  providerId: string;
+  slug: string;
+  displayName: string;
+  isPublished: boolean;
+  services: MySocialService[];
+}
+
+export async function getMySocialProvider(): Promise<MySocialProvider | null> {
+  if (!backendDecision().enabled) {
+    return null;
+  }
+
+  try {
+    const supabase = await createClient();
+    const { data, error } = await supabase.rpc("get_my_social_provider");
+    if (error || data == null || typeof data !== "object") return null;
+
+    const raw = data as Record<string, unknown>;
+    if (typeof raw.providerId !== "string" || typeof raw.slug !== "string") return null;
+
+    const services: MySocialService[] = Array.isArray(raw.services)
+      ? raw.services
+          .filter((entry): entry is Record<string, unknown> => Boolean(entry) && typeof entry === "object")
+          .filter((entry) => typeof entry.id === "string" && typeof entry.name === "string")
+          .map((entry) => ({
+            id: entry.id as string,
+            name: entry.name as string,
+            durationMinutes: typeof entry.durationMinutes === "number" ? entry.durationMinutes : null,
+            priceCents: typeof entry.priceCents === "number" ? entry.priceCents : null,
+          }))
+      : [];
+
+    return {
+      providerId: raw.providerId,
+      slug: raw.slug,
+      displayName: typeof raw.displayName === "string" ? raw.displayName : "Seu perfil profissional",
+      isPublished: raw.isPublished === true,
+      services,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export interface MySocialPost {
+  id: string;
+  kind: string;
+  caption: string;
+  status: string;
+  createdAt: string;
+  likeCount: number;
+  commentCount: number;
+}
+
+export async function getMySocialPosts(limit = 20): Promise<MySocialPost[] | null> {
+  if (!backendDecision().enabled) {
+    return null;
+  }
+
+  try {
+    const supabase = await createClient();
+    const { data, error } = await supabase.rpc("get_my_social_posts", { p_limit: limit });
+    if (error || data == null || typeof data !== "object") return null;
+
+    const raw = data as { items?: unknown };
+    if (!Array.isArray(raw.items)) return null;
+
+    return raw.items
+      .filter((entry): entry is Record<string, unknown> => Boolean(entry) && typeof entry === "object")
+      .filter(
+        (entry) =>
+          typeof entry.id === "string" &&
+          typeof entry.kind === "string" &&
+          typeof entry.caption === "string" &&
+          typeof entry.status === "string" &&
+          typeof entry.createdAt === "string",
+      )
+      .map((entry) => ({
+        id: entry.id as string,
+        kind: entry.kind as string,
+        caption: entry.caption as string,
+        status: entry.status as string,
+        createdAt: entry.createdAt as string,
+        likeCount: typeof entry.likeCount === "number" ? entry.likeCount : 0,
+        commentCount: typeof entry.commentCount === "number" ? entry.commentCount : 0,
+      }));
+  } catch {
+    return null;
+  }
+}
