@@ -20,7 +20,7 @@ export async function generateMetadata({params}:{params:Promise<{slug:string}>})
   const base=getPublicSiteUrl(),canonical=`${base}/p/${provider.slug}`;
   const title=`${provider.display_name} · Agendar no Marcou`;
   const description=provider.description?.trim()||`Agende horários com ${provider.display_name} pelo Marcou.`;
-  const image=provider.avatar_url||`${base}/branding/marcou-logo.png`;
+  const image=provider.cover_url||provider.avatar_url||`${base}/branding/marcou-logo.png`;
   return {title,description,alternates:{canonical},openGraph:{type:"profile",title,description,url:canonical,siteName:"Marcou",locale:"pt_BR",images:[{url:image,alt:provider.display_name}]},twitter:{card:"summary_large_image",title,description,images:[image]}};
  }catch{return {title:"Agendamento — Marcou",robots:{index:false,follow:false}};}
 }
@@ -66,6 +66,13 @@ export default async function ProviderPage({
   return (
     <main className="page-shell page-provider">
       <header className="provider-header">
+        {provider.cover_url ? (
+          <img
+            className="provider-cover-banner"
+            src={provider.cover_url}
+            alt={`Capa de ${provider.display_name}`}
+          />
+        ) : null}
         <ProviderAvatar
           src={provider.avatar_url}
           name={provider.display_name}

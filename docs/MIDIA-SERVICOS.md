@@ -1,23 +1,37 @@
 # Padrão de mídia — imagens de serviços
 
 O padrão de mídia do Marcou usa o bucket público `service-images` para imagens
-de serviços e avatares profissionais. Os dois fluxos compartilham o validador
-server-side e o mesmo limite; cada tipo usa um prefixo e uma política de
-propriedade específicos.
+de serviços, avatares e capas profissionais. Todos os fluxos passam por UM
+único pipeline server-side em `src/server/media.ts`: validação server-side,
+caminho gerado pelo servidor, ownership enforcement via RLS do Storage e
+substituição/remoção com cleanup. Cada tipo usa um prefixo e uma política de
+propriedade específicos, mas compartilha o mesmo validador e limite.
 
 ## Contrato
 
-- Coluna: `public.services.image_path` (caminho relativo, não URL).
+- Pipeline unificado: `src/server/media.ts` — `uploadMedia`/`removeMedia`
+  absorvem o validador `inspectServiceImage` (JPEG/PNG/WebP, 5 MiB, 4096 px por
+  lado, 16 MP, SVG bloqueado). `provider-avatar.ts` e `service-images.ts`
+  delegam a este pipeline; não há segunda via de upload.
+- Colunas: `public.services.image_path`, `public.providers.avatar_path`,
+  `public.providers.cover_path` (caminho relativo, não URL).
 - Bucket: `service-images`, leitura pública, escrita/alteração/remoção somente
   pelo dono do prestador.
-- Caminho: `providers/{provider_id}/services/{service_id}/{uuid}.{ext}`.
+- Caminhos:
+  - serviço: `providers/{provider_id}/services/{service_id}/{uuid}.{ext}`
+  - avatar: `providers/{provider_id}/avatar/{uuid}.{ext}`
+  - capa: `providers/{provider_id}/cover/{uuid}.{ext}`
 - Formatos aceitos: JPEG, PNG e WebP, identificados por magic bytes e dimensões;
   SVG e formatos desconhecidos são rejeitados.
 - Limites no servidor: 5 MiB, 4096 px por lado e 16 megapixels.
 - O cliente pode filtrar formatos no seletor, mas não é autoridade de validação.
-- Substituição atualiza primeiro a referência do serviço; só depois tenta apagar
-  o objeto anterior. Falha de limpeza pode deixar objeto órfão, nunca referência
-  quebrada. Remoção limpa a referência antes de apagar o arquivo.
+- Substituição atualiza primeiro a referência; só depois tenta apagar o objeto
+  anterior. Falha de limpeza pode deixar objeto órfão, nunca referência quebrada.
+  Remoção limpa a referência antes de apagar o arquivo.
+- Hook de inspeção pré-publicação (#104): `runMediaInspection` é invocado antes
+  do upload; por padrão aprova. A Frente B (OCR/phone/price) pluga a lógica de
+  retenção via `setMediaInspectionHook`. Enquanto não plugada, o fluxo não
+  bloqueia.
 
 ## Avatar do profissional (#53)
 
@@ -35,6 +49,20 @@ propriedade específicos.
 - A Server Action deriva o prestador por `requireUser()` +
   `getOwnedProvider(user.id)`; não recebe `provider_id` do navegador. A
   política de Storage repete a checagem `providers.owner_id = auth.uid()`.
+
+## Capa do negócio (#84)
+
+- Coluna: `public.providers.cover_path` (caminho relativo, nunca URL).
+- Migration: `20261204000000_provider_cover_storage.sql`.
+- Caminho: `providers/{provider_id}/cover/{uuid}.{ext}`.
+- Bucket: o mesmo `service-images`; leitura pública intencional para a página
+  pública do profissional; escrita/alteração/remoção somente pelo dono do
+  registro `providers`.
+- Upload, substituição e remoção usam o mesmo validador e o mesmo limite do
+  avatar. A Server Action `saveProviderCoverAction` deriva o prestador da
+  sessão e repete a checagem `providers.owner_id = auth.uid()` na política.
+- A capa aparece no topo da página pública `/p/[slug]` (banner) e é preferida
+  no Open Graph; o `alt` usa o nome do prestador.
 
 ## Segurança e testes
 

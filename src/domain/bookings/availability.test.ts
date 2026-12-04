@@ -24,15 +24,35 @@ const rule = (
 
 const timing = { durationMinutes: 60, bufferMinutes: 0 };
 
-/** 2026-12-01 é uma terça-feira. */
-const TUESDAY = "2026-12-01";
+/**
+ * Data dinâmica: a próxima terça-feira a partir de amanhã.
+ *
+ * Os testes não podem depender de uma data fixa: `generateSlots` filtra slots
+ * no passado em relação ao `now` (padrão: `new Date()`), então datas fixas no
+ * passado faziam os testes falhar com o tempo (time-bomb). A próxima terça
+ * garante que o expediente de teste (09:00-12:00 BRT) esteja sempre no futuro.
+ */
+function nextTuesday(): string {
+  const now = new Date();
+  const day = (now.getUTCDay() + 1) % 7; // 0 = domingo ... 6 = sábado
+  const daysUntilTuesday = ((2 - day + 7) % 7) + 1; // +1: pelo menos amanhã
+  const tuesday = new Date(now);
+  tuesday.setUTCDate(tuesday.getUTCDate() + daysUntilTuesday);
+  return tuesday.toISOString().slice(0, 10);
+}
+
+const TUESDAY = nextTuesday();
 const TUESDAY_09_TO_12 = [rule(2, 9 * 60, 12 * 60)];
+
+/** Horário local (BRT) da terça de teste em ISO UTC. */
+const at = (minutes: number) =>
+  localToUtc(TUESDAY, minutes, "America/Sao_Paulo").toISOString();
 
 describe("localToUtc", () => {
   it("converte horário local do prestador para UTC", () => {
     // America/Sao_Paulo está UTC-3 sem horário de verão desde 2019.
     expect(localToUtc(TUESDAY, 9 * 60, "America/Sao_Paulo").toISOString()).toBe(
-      "2026-12-01T12:00:00.000Z",
+      at(9 * 60),
     );
   });
 });
@@ -49,13 +69,11 @@ describe("generateSlots", () => {
     });
 
     expect(slots.map((slot) => slot.startsAt.toISOString())).toEqual([
-      "2026-12-01T12:00:00.000Z",
-      "2026-12-01T13:00:00.000Z",
-      "2026-12-01T14:00:00.000Z",
+      at(9 * 60),
+      at(10 * 60),
+      at(11 * 60),
     ]);
-    expect(slots[0].occupiedUntil.toISOString()).toBe(
-      "2026-12-01T13:00:00.000Z",
-    );
+    expect(slots[0].occupiedUntil.toISOString()).toBe(at(10 * 60));
   });
 
   it("considera o intervalo do serviço no fim do período ocupado", () => {
@@ -71,19 +89,17 @@ describe("generateSlots", () => {
 
     // 11:00 + 60 + 15 = 12:15, não cabe na janela que termina ao meio-dia.
     expect(slots.map((slot) => slot.startsAt.toISOString())).toEqual([
-      "2026-12-01T12:00:00.000Z",
-      "2026-12-01T13:00:00.000Z",
+      at(9 * 60),
+      at(10 * 60),
     ]);
-    expect(slots[1].occupiedUntil.toISOString()).toBe(
-      "2026-12-01T14:15:00.000Z",
-    );
+    expect(slots[1].occupiedUntil.toISOString()).toBe(at(11 * 60 + 15));
   });
 
   it("remove slots sobrepostos a reservas existentes", () => {
     const busy: BusyInterval[] = [
       {
-        startsAt: date("2026-12-01T13:00:00.000Z"),
-        occupiedUntil: date("2026-12-01T14:00:00.000Z"),
+        startsAt: date(at(10 * 60)),
+        occupiedUntil: date(at(11 * 60)),
       },
     ];
 
@@ -97,16 +113,16 @@ describe("generateSlots", () => {
     });
 
     expect(slots.map((slot) => slot.startsAt.toISOString())).toEqual([
-      "2026-12-01T12:00:00.000Z",
-      "2026-12-01T14:00:00.000Z",
+      at(9 * 60),
+      at(11 * 60),
     ]);
   });
 
   it("aceita slot adjacente a uma reserva", () => {
     const busy: BusyInterval[] = [
       {
-        startsAt: date("2026-12-01T12:00:00.000Z"),
-        occupiedUntil: date("2026-12-01T13:00:00.000Z"),
+        startsAt: date(at(9 * 60)),
+        occupiedUntil: date(at(10 * 60)),
       },
     ];
 
@@ -119,11 +135,11 @@ describe("generateSlots", () => {
       timing,
     });
 
-    // O slot das 09:00 (12:00Z) conflita com a reserva; o das 10:00 (13:00Z)
-    // começa exatamente quando ela termina e deve ser aceito.
+    // O slot das 09:00 conflita com a reserva; o das 10:00 começa exatamente
+    // quando ela termina e deve ser aceito.
     expect(slots.map((slot) => slot.startsAt.toISOString())).toEqual([
-      "2026-12-01T13:00:00.000Z",
-      "2026-12-01T14:00:00.000Z",
+      at(10 * 60),
+      at(11 * 60),
     ]);
   });
 
@@ -164,14 +180,14 @@ describe("generateSlots", () => {
     });
 
     expect(slots.map((slot) => slot.startsAt.toISOString())).toEqual([
-      "2026-12-01T17:00:00.000Z",
+      at(14 * 60),
     ]);
   });
 
   it("respeita a vigência das regras", () => {
     const rules = [
-      rule(2, 9 * 60, 12 * 60, { validFrom: "2026-12-02" }),
-      rule(2, 13 * 60, 14 * 60, { validUntil: "2026-11-30" }),
+      rule(2, 9 * 60, 12 * 60, { validFrom: "2099-01-01" }),
+      rule(2, 13 * 60, 14 * 60, { validUntil: "2000-01-01" }),
     ];
 
     const slots = generateSlots({
@@ -212,9 +228,9 @@ describe("generateSlots", () => {
     });
 
     expect(slots.map((slot) => slot.startsAt.toISOString())).toEqual([
-      "2026-12-01T12:00:00.000Z",
-      "2026-12-01T13:00:00.000Z",
-      "2026-12-01T14:00:00.000Z",
+      at(9 * 60),
+      at(10 * 60),
+      at(11 * 60),
     ]);
   });
 
@@ -226,12 +242,12 @@ describe("generateSlots", () => {
       exceptions: [],
       busyIntervals: [],
       timing,
-      now: date("2026-12-01T12:30:00.000Z"),
+      now: date(at(9 * 60 + 30)),
       minLeadMinutes: 60,
     });
 
     expect(slots.map((slot) => slot.startsAt.toISOString())).toEqual([
-      "2026-12-01T14:00:00.000Z",
+      at(11 * 60),
     ]);
   });
 

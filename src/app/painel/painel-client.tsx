@@ -13,6 +13,7 @@ import {
   saveExceptionAction,
   saveProviderAction,
   saveProviderAvatarAction,
+  saveProviderCoverAction,
   saveRuleAction,
   saveServiceAction,
   saveServiceAreaAction,
@@ -176,6 +177,72 @@ function ProviderAvatarForm({ provider }: { provider: Provider }) {
   );
 }
 
+function ProviderCoverForm({ provider }: { provider: Provider }) {
+  const [state, action, pending] = useActionState(saveProviderCoverAction, {});
+  const [file, setFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (preview) URL.revokeObjectURL(preview);
+    };
+  }, [preview]);
+
+  return (
+    <form action={action} className="card form-stack provider-cover-form">
+      <h2>Capa do negócio</h2>
+      {provider.cover_url ? (
+        <img
+          className="provider-cover-preview"
+          src={preview ?? provider.cover_url}
+          alt={`Capa de ${provider.display_name}`}
+        />
+      ) : (
+        <div className="provider-cover-placeholder" aria-hidden="true" />
+      )}
+      <p className="muted small">
+        A capa aparece no topo da página pública do seu negócio. Use uma imagem
+        sua ou autorizada por você.
+      </p>
+      <label className="field">
+        <span>Escolher capa</span>
+        <input
+          type="file"
+          name="cover"
+          accept="image/jpeg,image/png,image/webp"
+          onChange={(event) => {
+            const nextFile = event.currentTarget.files?.[0] ?? null;
+            setFile(nextFile);
+            setPreview(nextFile ? URL.createObjectURL(nextFile) : null);
+          }}
+        />
+        <span className="muted small">
+          JPEG, PNG ou WebP · até 5 MB · validação repetida no servidor.
+        </span>
+      </label>
+      <Alert state={state} />
+      <div className="item-actions">
+        <button type="submit" className="btn" disabled={pending || !file}>
+          {pending ? "Salvando capa..." : "Salvar capa"}
+        </button>
+        {provider.cover_path ? (
+          <button
+            type="submit"
+            name="intent"
+            value="remove"
+            className="btn btn-ghost"
+            disabled={pending}
+            onClick={() => { setFile(null); setPreview(null); }}
+            formNoValidate
+          >
+            {pending ? "Aguarde..." : "Remover capa"}
+          </button>
+        ) : null}
+      </div>
+    </form>
+  );
+}
+
 export function ProviderForm({ provider }: { provider: Provider | null }) {
   const [state, action, pending] = useActionState(saveProviderAction, {});
 
@@ -262,6 +329,7 @@ export function ProviderForm({ provider }: { provider: Provider | null }) {
       </button>
     </form>
     {provider ? <ProviderAvatarForm provider={provider} /> : null}
+    {provider ? <ProviderCoverForm provider={provider} /> : null}
     </>
   );
 }

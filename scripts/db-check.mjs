@@ -47,6 +47,40 @@ async function expectError(name, fn, messagePart) {
 
 const iso = (value) => new Date(value).toISOString();
 
+/**
+ * Datas dinâmicas futuras: evita time-bomb de datas fixas no passado.
+ *
+ * Os testes usam a próxima terça-feira (dia 2) e dias seguintes, sempre no
+ * futuro, com os slots em horário de expediente (09:00-12:00 BRT = 12:00-15:00Z).
+ */
+function nextWeekdayIso(targetDay) {
+  const now = new Date();
+  const day = (now.getUTCDay() + 1) % 7; // 0 = domingo ... 6 = sábado
+  const daysUntil = ((targetDay - day + 7) % 7) + 1; // +1: pelo menos amanhã
+  const d = new Date(now);
+  d.setUTCDate(d.getUTCDate() + daysUntil);
+  return d.toISOString().slice(0, 10);
+}
+
+const TUESDAY = nextWeekdayIso(2);
+const WEDNESDAY = nextWeekdayIso(3);
+const THURSDAY = nextWeekdayIso(4);
+const FRIDAY = nextWeekdayIso(5);
+const SATURDAY = nextWeekdayIso(6);
+const SUNDAY = nextWeekdayIso(0);
+/** Terça da semana seguinte (usada em testes de expiração/notificação). */
+const TUESDAY_NEXT = (() => {
+  const d = new Date(`${TUESDAY}T00:00:00.000Z`);
+  d.setUTCDate(d.getUTCDate() + 7);
+  return d.toISOString().slice(0, 10);
+})();
+
+/** Horário BRT (America/Sao_Paulo, UTC-3 sem horário de verão) em ISO UTC. */
+function brtToUtcIso(dayStr, hours, minutes = 0) {
+  const [y, mo, d] = dayStr.split("-").map(Number);
+  return new Date(Date.UTC(y, mo - 1, d, hours + 3, minutes)).toISOString();
+}
+
 async function hasPrivilege(role, table, privilege) {
   const result = await db.query(
     `select has_table_privilege($1, $2, $3) as allowed`,
@@ -223,7 +257,7 @@ const serviceB1 = (
   )
 ).rows[0].id;
 
-// Terça a sexta (2026-12-01 a 2026-12-04), 09:00-12:00 em America/Sao_Paulo.
+// Terça a sexta (TUESDAY..FRIDAY), 09:00-12:00 em America/Sao_Paulo.
 await db.query(
   `insert into public.availability_rules (provider_id, day_of_week, starts_at, ends_at)
    select $1, day, '09:00', '12:00' from generate_series(2, 5) as day`,
@@ -236,13 +270,13 @@ await db.query(
 );
 
 // 09:00 BRT = 12:00Z; 10:00 BRT = 13:00Z; 11:00 BRT = 14:00Z.
-const D1_09 = "2026-12-01T12:00:00.000Z";
-const D1_10 = "2026-12-01T13:00:00.000Z";
-const D2_09 = "2026-12-02T12:00:00.000Z";
-const D2_10 = "2026-12-02T13:00:00.000Z";
-const D3_09 = "2026-12-03T12:00:00.000Z";
-const D3_1045 = "2026-12-03T13:45:00.000Z";
-const D3_11 = "2026-12-03T14:00:00.000Z";
+const D1_09 = brtToUtcIso(TUESDAY, 9);
+const D1_10 = brtToUtcIso(TUESDAY, 10);
+const D2_09 = brtToUtcIso(WEDNESDAY, 9);
+const D2_10 = brtToUtcIso(WEDNESDAY, 10);
+const D3_09 = brtToUtcIso(THURSDAY, 9);
+const D3_1045 = brtToUtcIso(THURSDAY, 10, 45);
+const D3_11 = brtToUtcIso(THURSDAY, 11);
 
 async function createBooking(client, slug, serviceId, startsAt, key, name = "Cliente") {
   const result = await client.query(
@@ -261,8 +295,8 @@ console.log("\n[agenda pública]");
 {
   const anon = await asRole("anon");
   const result = await anon.query(
-    `select public.get_provider_schedule('prov-a', $1::uuid, '2026-12-01'::date, $2::timestamptz, $3::timestamptz) as schedule`,
-    [serviceA1, "2026-12-01T00:00:00Z", "2026-12-02T00:00:00Z"],
+    `select public.get_provider_schedule('prov-a', $1::uuid, '${TUESDAY}'::date, $2::timestamptz, $3::timestamptz) as schedule`,
+    [serviceA1, `${TUESDAY}T00:00:00Z`, `${WEDNESDAY}T00:00:00Z`],
   );
   const schedule = result.rows[0].schedule;
   check(
@@ -277,8 +311,8 @@ console.log("\n[agenda pública]");
     "agenda não expõe prestador não publicado",
     (
       await anon.query(
-        `select public.get_provider_schedule('prov-b-hidden', $1::uuid, '2026-12-01'::date, $2::timestamptz, $3::timestamptz) as schedule`,
-        [serviceA1, "2026-12-01T00:00:00Z", "2026-12-02T00:00:00Z"],
+        `select public.get_provider_schedule('prov-b-hidden', $1::uuid, '${TUESDAY}'::date, $2::timestamptz, $3::timestamptz) as schedule`,
+        [serviceA1, `${TUESDAY}T00:00:00Z`, `${WEDNESDAY}T00:00:00Z`],
       )
     ).rows[0].schedule === null,
   );
@@ -299,7 +333,7 @@ let booking1;
   check("reserva criada como pending_payment", booking1.status === "pending_payment");
   check(
     "fim ocupado inclui intervalo (13:15Z)",
-    iso(booking1.occupied_until) === "2026-12-01T13:15:00.000Z",
+    iso(booking1.occupied_until) === brtToUtcIso(TUESDAY, 10, 15),
     `obteve ${iso(booking1.occupied_until)}`,
   );
   check(
@@ -317,7 +351,7 @@ await expectError(
 
 await expectError(
   "horário fora do expediente é recusado",
-  () => createBooking(customerDClient, "prov-a", serviceA1, "2026-12-01T11:00:00.000Z", `key-${uuid()}`, "Cliente D"),
+    () => createBooking(customerDClient, "prov-a", serviceA1, brtToUtcIso(TUESDAY, 8), `key-${uuid()}`, "Cliente D"),
   "outside_working_hours",
 );
 
@@ -378,7 +412,7 @@ console.log("\n[adjacência]");
   );
   check(
     "slot adjacente aceito",
-    iso(result.occupied_until) === "2026-12-02T13:30:00.000Z",
+    iso(result.occupied_until) === brtToUtcIso(WEDNESDAY, 10, 30),
     `obteve ${iso(result.occupied_until)}`,
   );
 }
@@ -740,7 +774,7 @@ console.log("\n[notificações]");
     customerNClient,
     "notif-a",
     serviceN,
-    "2026-12-01T12:00:00.000Z",
+    D1_09,
     `notif-${uuid()}`,
     "Cliente Notif",
   );
@@ -971,7 +1005,7 @@ console.log("\n[notificações]");
     customerNClient,
     "notif-a",
     serviceN,
-    "2026-12-08T12:00:00.000Z",
+    brtToUtcIso(TUESDAY_NEXT, 9),
     `notif-exp-${uuid()}`,
     "Cliente Expirado",
   );
@@ -1318,13 +1352,13 @@ console.log("\n[schedulers multi-serviço: expiração e lembretes]");
     return result.rows[0];
   }
 
-  // Datas futuras fixas (2026-12-10 e 2026-12-11) para testes de expiração.
+  // Datas futuras dinâmicas (THURSDAY/FRIDAY) para testes de expiração.
   // 09:00 BRT = 12:00Z; 10:00 BRT = 13:00Z (início do 2º serviço); 11:00 BRT = 14:00Z; 14:00 BRT = 17:00Z; 17:00 BRT = 20:00Z.
-  const MS_EXP_PAY = "2026-12-10T12:00:00.000Z";
-  const MS_EXP_PAY_SECOND_SVC = "2026-12-10T13:00:00.000Z";
-  const MS_EXP_REV = "2026-12-10T15:00:00.000Z";
-  const MS_LIVE_HOLD = "2026-12-10T18:00:00.000Z";
-  const MS_CONFIRMED_FUTURE = "2026-12-10T21:00:00.000Z";
+  const MS_EXP_PAY = brtToUtcIso(THURSDAY, 9);
+  const MS_EXP_PAY_SECOND_SVC = brtToUtcIso(THURSDAY, 10);
+  const MS_EXP_REV = brtToUtcIso(THURSDAY, 12);
+  const MS_LIVE_HOLD = brtToUtcIso(THURSDAY, 15);
+  const MS_CONFIRMED_FUTURE = brtToUtcIso(THURSDAY, 18);
 
   const multiExpPay = await createMultiBooking(
     customerMS1Client,
@@ -1391,8 +1425,8 @@ console.log("\n[schedulers multi-serviço: expiração e lembretes]");
   const scheduleBeforeExpire = (
     await anonMS.query(
       `select public.get_provider_schedule(
-         'multi-sched', $1::uuid[], '2026-12-10'::date,
-         '2026-12-10T03:00:00Z'::timestamptz, '2026-12-11T03:00:00Z'::timestamptz
+         'multi-sched', $1::uuid[], '${THURSDAY}'::date,
+         '${THURSDAY}T03:00:00Z'::timestamptz, '${FRIDAY}T03:00:00Z'::timestamptz
        ) as data`,
       [[svcCorte, svcBarba]],
     )
@@ -1402,7 +1436,7 @@ console.log("\n[schedulers multi-serviço: expiração e lembretes]");
     scheduleBeforeExpire.busy.some(
       (b) =>
         new Date(b.startsAt).toISOString() === MS_EXP_PAY &&
-        new Date(b.occupiedUntil).toISOString() === "2026-12-10T13:40:00.000Z",
+        new Date(b.occupiedUntil).toISOString() === brtToUtcIso(THURSDAY, 10, 40),
     ),
     JSON.stringify(scheduleBeforeExpire.busy),
   );
@@ -1487,8 +1521,8 @@ console.log("\n[schedulers multi-serviço: expiração e lembretes]");
   const scheduleAfterExpire = (
     await anonMS.query(
       `select public.get_provider_schedule(
-         'multi-sched', $1::uuid[], '2026-12-10'::date,
-         '2026-12-10T03:00:00Z'::timestamptz, '2026-12-11T03:00:00Z'::timestamptz
+         'multi-sched', $1::uuid[], '${THURSDAY}'::date,
+         '${THURSDAY}T03:00:00Z'::timestamptz, '${FRIDAY}T03:00:00Z'::timestamptz
        ) as data`,
       [[svcCorte, svcBarba]],
     )
@@ -1513,8 +1547,8 @@ console.log("\n[schedulers multi-serviço: expiração e lembretes]");
   );
 
   // Expiração inline em create_booking(text, uuid[], ...) colidindo apenas na faixa do 2º serviço.
-  const MS_INLINE_START = "2026-12-11T12:00:00.000Z"; // 09:00-10:40 BRT
-  const MS_INLINE_COLLIDE_SECOND = "2026-12-11T13:15:00.000Z"; // 10:15 BRT (dentro do 2º serviço)
+  const MS_INLINE_START = brtToUtcIso(FRIDAY, 9); // 09:00-10:40 BRT
+  const MS_INLINE_COLLIDE_SECOND = brtToUtcIso(FRIDAY, 10, 15); // 10:15 BRT (dentro do 2º serviço)
   const inlineStale = await createMultiBooking(
     customerMS1Client,
     [svcCorte, svcBarba],
@@ -1624,7 +1658,7 @@ console.log("\n[schedulers multi-serviço: expiração e lembretes]");
   const multiReminderCancelled = await createMultiBooking(
     customerMS2Client,
     [svcCorte, svcBarba],
-    "2026-12-12T12:00:00.000Z",
+    brtToUtcIso(SATURDAY, 9),
     `ms-rem-cancelled-${uuid()}`,
     "Cliente Multi Cancelado",
   );
@@ -1733,7 +1767,7 @@ console.log("\n[schedulers multi-serviço: expiração e lembretes]");
   const multiConcurrentReminder = await createMultiBooking(
     customerMS2Client,
     [svcCorte, svcBarba],
-    "2026-12-13T12:00:00.000Z",
+    brtToUtcIso(SUNDAY, 9),
     `ms-rem-concurrent-${uuid()}`,
     "Cliente Multi Concorrente",
   );
@@ -2285,7 +2319,7 @@ console.log("\n[preferências de notificação (#13)]");
         [
           "prov-notif-prefs",
           prefServiceId,
-          "2026-12-20T14:00:00.000Z",
+          brtToUtcIso(TUESDAY_NEXT, 11),
           "Cliente Privado NomeCompleto",
           "+5547999991111",
           `pref-b1-${uuid()}`,

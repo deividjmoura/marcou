@@ -30,6 +30,34 @@ const DATABASE = "marcou_concurrency";
 let passed = 0;
 let failed = 0;
 
+/**
+ * Datas dinâmicas futuras: evita time-bomb de datas fixas no passado.
+ *
+ * O provider de teste tem expediente todos os dias (09:00-12:00 e 14:00-18:00
+ * BRT). As datas D1..D5 são dias consecutivos no futuro, com os horários em
+ * ISO UTC (09:00 BRT = 12:00Z; 10:30 BRT = 13:30Z; 14:00 BRT = 17:00Z;
+ * 14:30 BRT = 17:30Z).
+ */
+function nextDayIso(offsetDays = 1) {
+  const now = new Date();
+  const d = new Date(now);
+  d.setUTCDate(d.getUTCDate() + offsetDays);
+  return d.toISOString().slice(0, 10);
+}
+
+const dayIso = (offsetDays) => nextDayIso(offsetDays);
+
+function brtToUtcIso(dayStr, hours, minutes = 0) {
+  const [y, mo, d] = dayStr.split("-").map(Number);
+  return new Date(Date.UTC(y, mo - 1, d, hours + 3, minutes)).toISOString();
+}
+
+const D1 = dayIso(1);
+const D2 = dayIso(2);
+const D3 = dayIso(3);
+const D4 = dayIso(4);
+const D5 = dayIso(5);
+
 process.on("unhandledRejection", (reason) => {
   console.error("UNHANDLED REJECTION:", reason);
   process.exit(1);
@@ -189,16 +217,16 @@ for (const dow of [0, 1, 2, 3, 4, 5, 6]) {
     [ownerA, dow],
   );
 }
-const D1_09 = "2026-12-01T12:00:00.000Z"; // 09:00 BRT
-const D1_1030 = "2026-12-01T13:30:00.000Z"; // 10:30 BRT
-const D2_09 = "2026-12-08T12:00:00.000Z"; // 09:00 BRT
-const D2_14 = "2026-12-08T17:00:00.000Z"; // 14:00 BRT
-const D2_1430 = "2026-12-08T17:30:00.000Z"; // 14:30 BRT (conflita com D2_14)
-const D3_09 = "2026-12-15T12:00:00.000Z"; // 09:00 BRT
-const D3_1030 = "2026-12-15T13:30:00.000Z"; // 10:30 BRT
-const D4_09 = "2026-12-22T12:00:00.000Z"; // 09:00 BRT
-const D4_1030 = "2026-12-22T13:30:00.000Z"; // 10:30 BRT
-const D5_09 = "2026-12-29T12:00:00.000Z"; // 09:00 BRT (nova data para não conflitar)
+const D1_09 = brtToUtcIso(D1, 9); // 09:00 BRT
+const D1_1030 = brtToUtcIso(D1, 10, 30); // 10:30 BRT
+const D2_09 = brtToUtcIso(D2, 9); // 09:00 BRT
+const D2_14 = brtToUtcIso(D2, 14); // 14:00 BRT
+const D2_1430 = brtToUtcIso(D2, 14, 30); // 14:30 BRT (conflita com D2_14)
+const D3_09 = brtToUtcIso(D3, 9); // 09:00 BRT
+const D3_1030 = brtToUtcIso(D3, 10, 30); // 10:30 BRT
+const D4_09 = brtToUtcIso(D4, 9); // 09:00 BRT
+const D4_1030 = brtToUtcIso(D4, 10, 30); // 10:30 BRT
+const D5_09 = brtToUtcIso(D5, 9); // 09:00 BRT (nova data para não conflitar)
 
 async function createBooking(client, startsAt, key, name = "Cliente") {
   const result = await client.query(

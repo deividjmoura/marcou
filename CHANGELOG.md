@@ -11,6 +11,7 @@ Toda Pull Request com mudanças relevantes deve atualizar a seção `## [Unrelea
 
 ### Adicionado
 
+- Pipeline unificado de mídia (Issue #84): `src/server/media.ts` centraliza upload/validação/remoção/cleanup de avatar, capa e imagem de serviço em um único fluxo server-side, absorvendo o validador existente (`inspectServiceImage`: JPEG/PNG/WebP, 5 MiB, 4096 px, 16 MP, SVG bloqueado) sem duplicação. Caminho gerado pelo servidor (nunca enviado pelo cliente); ownership enforcement via RLS do Storage. Hook de inspeção pré-publicação (#104) injetável via `setMediaInspectionHook` — vazio por enquanto (a OCR da Frente B pluga depois), mantendo o fluxo atual sem bloqueio. Capa (`cover_path`/`cover_url`) com migration `20261204000000_provider_cover_storage.sql` (coluna + check de formato + policies de Storage owner-scoped) e UI no painel; capa exibida no topo do perfil público `/p/[slug]` e preferida no Open Graph. `provider-avatar.ts` e `service-images.ts` passam a delegar ao pipeline único. Sem mudança em bucket público (`service-images` mantido por desenho, docs/SEGURANCA-ISOLAMENTO.md §4.2).
 - Polimento visual do feed social: contraste dos chips e da faixa de demonstração no tema escuro (borda sólida, texto primário), navegação e ações com alvo ≥ 44px, estado vazio de categoria com `aria-live`, aviso de perda de rascunho no compositor ao sair/recarregar (`isComposerDraftDirty`), e LCP do primeiro card via `next/image` `priority`.
 - Camada de leitura real do Marcou Social atrás de flag (`MARCOU_SOCIAL_BACKEND_ENABLED`): com a flag desligada o comportamento demo/"em preparação" permanece idêntico; com a flag ligada tenta a RPC `get_public_social_feed` via Supabase e, em qualquer falha de config/rede/RPC, devolve `unavailable` sem vazar exceção. Gate em `src/lib/social/backend-gate.ts`; projeção mínima sem telefone, e-mail ou `storage_path`. UI sem mudança de contrato.
 - Fundação de dados do Marcou Social (local, sem aplicar em remoto): migration `20261129120000_social_posts.sql` com tabelas `social_posts` e `social_post_media` (checks do contrato, trigger de forma da mídia, RLS por `providers.owner_id`, RPC pública `get_public_social_feed` security definer com projeção mínima e cursor inválido → topo, bucket privado `social-media`). Allowlist de `scripts/rls-isolation-check.mjs` e matriz de `scripts/privileges-check.mjs` atualizadas. Nenhuma tabela existente alterada; rollback é `drop` das duas tabelas e da função. Feed demo e UI social permanecem inalterados.
@@ -232,6 +233,14 @@ Toda Pull Request com mudanças relevantes deve atualizar a seção `## [Unrelea
   origem validada (domínio oficial Marcou, previews numerados da Netlify ou
   localhost), não o Host recebido; testes cobrem Host malicioso e preservam
   previews e ambiente local.
+- Time-bomb de data em testes de agendamento: os testes de disponibilidade
+  (`src/domain/bookings/availability.test.ts`) e os harnesses de banco
+  (`scripts/db-check.mjs`, `scripts/social-foundation-check.mjs`,
+  `scripts/booking-concurrency.mjs`) usavam datas fixas em 2026-12 que, ao
+  chegarem ao passado, faziam slots serem filtrados e reservas serem rejeitadas
+  com `slot_in_the_past`. As datas agora são dinâmicas futuras (próxima terça
+  e dias seguintes no fuso `America/Sao_Paulo`), mantendo os mesmos cenários e
+  valores esperados derivados. Nenhuma mudança de comportamento de domínio.
 
 ### Segurança
 

@@ -33,6 +33,8 @@ export interface Provider {
   updated_at: string;
   avatar_path?: string | null;
   avatar_url?: string | null;
+  cover_path?: string | null;
+  cover_url?: string | null;
 }
 
 export interface Service {
@@ -171,6 +173,9 @@ function withProviderAvatarUrl(
     ...provider,
     avatar_url: provider.avatar_path
       ? supabase.storage.from("service-images").getPublicUrl(provider.avatar_path).data.publicUrl
+      : null,
+    cover_url: provider.cover_path
+      ? supabase.storage.from("service-images").getPublicUrl(provider.cover_path).data.publicUrl
       : null,
   };
 }

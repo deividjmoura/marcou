@@ -20,6 +20,7 @@ import {
 import { isSocialFeatureEnabled } from "@/server/feature-flags";
 import { uploadServiceImage, removeServiceImage } from "@/server/service-images";
 import { uploadProviderAvatar, removeProviderAvatar } from "@/server/provider-avatar";
+import { uploadProviderCover, removeProviderCover } from "@/server/media";
 import { inspectServiceImage, SERVICE_IMAGE_MAX_BYTES } from "@/server/service-image-validation";
 import {
   BookingOperationError,
@@ -180,6 +181,62 @@ export async function saveProviderAvatarAction(
   } catch (error) {
     return {
       error: error instanceof Error ? error.message : "Não foi possível atualizar a foto.",
+    };
+  }
+}
+
+export async function saveProviderCoverAction(
+  _prev: PainelActionState,
+  formData: FormData,
+): Promise<PainelActionState> {
+  if (!isSupabaseConfigured()) return unavailableState();
+
+  try {
+    const provider = await ownedProviderOrError();
+    if (!provider) return { error: "Você ainda não configurou seu negócio." };
+
+    const intent = String(formData.get("intent") ?? "save");
+    if (intent === "remove") {
+      const result = await removeProviderCover(provider.id);
+      revalidatePath("/painel");
+      revalidatePath(`/p/${provider.slug}`);
+      return {
+        success: result.cleanupWarning
+          ? "Capa removida do perfil. O arquivo antigo não pôde ser apagado do Storage."
+          : "Capa do perfil removida.",
+      };
+    }
+
+    const coverValue = formData.get("cover");
+    const coverFile =
+      coverValue instanceof File && coverValue.size > 0 ? coverValue : null;
+    if (!coverFile) return { error: "Selecione uma capa para enviar." };
+    if (coverFile.size > SERVICE_IMAGE_MAX_BYTES) {
+      return { error: "A imagem deve ter no máximo 5 MB." };
+    }
+
+    try {
+      inspectServiceImage(
+        new Uint8Array(await coverFile.arrayBuffer()),
+        coverFile.type,
+      );
+    } catch (error) {
+      return {
+        error: error instanceof Error ? error.message : "Imagem inválida.",
+      };
+    }
+
+    const result = await uploadProviderCover(provider.id, coverFile);
+    revalidatePath("/painel");
+    revalidatePath(`/p/${provider.slug}`);
+    return {
+      success: result.cleanupWarning
+        ? "Capa atualizada. A capa anterior não pôde ser apagada do Storage."
+        : "Capa do perfil atualizada.",
+    };
+  } catch (error) {
+    return {
+      error: error instanceof Error ? error.message : "Não foi possível atualizar a capa.",
     };
   }
 }

@@ -2,8 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createService, updateService } from "@/server/services";
 import { uploadServiceImage, removeServiceImage } from "@/server/service-images";
 import { uploadProviderAvatar, removeProviderAvatar } from "@/server/provider-avatar";
+import { uploadProviderCover, removeProviderCover } from "@/server/media";
 import { getOwnedProvider } from "@/server/bookings";
-import { saveProviderAvatarAction, saveServiceAction } from "./actions";
+import { saveProviderAvatarAction, saveProviderCoverAction, saveServiceAction } from "./actions";
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/env", () => ({ isSupabaseConfigured: vi.fn(() => true) }));
@@ -15,6 +16,10 @@ vi.mock("@/server/service-images", () => ({
 vi.mock("@/server/provider-avatar", () => ({
   uploadProviderAvatar: vi.fn(async () => ({ cleanupWarning: false })),
   removeProviderAvatar: vi.fn(async () => ({ cleanupWarning: false })),
+}));
+vi.mock("@/server/media", () => ({
+  uploadProviderCover: vi.fn(async () => ({ cleanupWarning: false })),
+  removeProviderCover: vi.fn(async () => ({ cleanupWarning: false })),
 }));
 vi.mock("@/server/feature-flags", () => ({
   isSocialFeatureEnabled: vi.fn(async () => false),
@@ -49,6 +54,8 @@ const mockedUploadServiceImage = vi.mocked(uploadServiceImage);
 const mockedRemoveServiceImage = vi.mocked(removeServiceImage);
 const mockedUploadProviderAvatar = vi.mocked(uploadProviderAvatar);
 const mockedRemoveProviderAvatar = vi.mocked(removeProviderAvatar);
+const mockedUploadProviderCover = vi.mocked(uploadProviderCover);
+const mockedRemoveProviderCover = vi.mocked(removeProviderCover);
 const mockedGetOwnedProvider = vi.mocked(getOwnedProvider);
 
 function serviceForm(price: string, deposit: string, extra: Record<string, string> = {}) {
@@ -255,5 +262,59 @@ describe("saveProviderAvatarAction: foto do profissional", () => {
 
     expect(result.error).toMatch(/não configurou seu negócio/i);
     expect(mockedUploadProviderAvatar).not.toHaveBeenCalled();
+  });
+});
+
+describe("saveProviderCoverAction: capa do negócio", () => {
+  beforeEach(() => {
+    mockedUploadProviderCover.mockReset().mockResolvedValue({ cleanupWarning: false });
+    mockedRemoveProviderCover.mockReset().mockResolvedValue({ cleanupWarning: false });
+    mockedGetOwnedProvider.mockResolvedValue({ id: "provider-1", slug: "studio-ana" } as never);
+  });
+
+  function validPngFile() {
+    const bytes = new Uint8Array(45);
+    bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 0);
+    new DataView(bytes.buffer).setUint32(8, 13, false);
+    bytes.set([0x49, 0x48, 0x44, 0x52], 12);
+    new DataView(bytes.buffer).setUint32(16, 20, false);
+    new DataView(bytes.buffer).setUint32(20, 10, false);
+    bytes.set([8, 6, 0, 0, 0], 24);
+    bytes.set([0x49, 0x45, 0x4e, 0x44], 37);
+    return new File([bytes], "cover.png", { type: "image/png" });
+  }
+
+  it("deriva o prestador da sessão e envia somente arquivo validado", async () => {
+    const form = new FormData();
+    const file = validPngFile();
+    form.set("cover", file);
+
+    const result = await saveProviderCoverAction({}, form);
+
+    expect(result).toEqual({ success: "Capa do perfil atualizada." });
+    expect(mockedGetOwnedProvider).toHaveBeenCalledWith("user-1");
+    expect(mockedUploadProviderCover).toHaveBeenCalledWith("provider-1", file);
+  });
+
+  it("remove a capa usando o prestador da sessão, ignorando providerId do cliente", async () => {
+    const form = new FormData();
+    form.set("intent", "remove");
+    form.set("providerId", "provider-victim");
+
+    const result = await saveProviderCoverAction({}, form);
+
+    expect(result).toEqual({ success: "Capa do perfil removida." });
+    expect(mockedRemoveProviderCover).toHaveBeenCalledWith("provider-1");
+    expect(mockedRemoveProviderCover).not.toHaveBeenCalledWith("provider-victim");
+  });
+
+  it("rejeita SVG no servidor sem chamar Storage", async () => {
+    const form = new FormData();
+    form.set("cover", new File(["<svg/>"], "cover.svg", { type: "image/svg+xml" }));
+
+    const result = await saveProviderCoverAction({}, form);
+
+    expect(result.error).toMatch(/JPEG, PNG ou WebP/);
+    expect(mockedUploadProviderCover).not.toHaveBeenCalled();
   });
 });

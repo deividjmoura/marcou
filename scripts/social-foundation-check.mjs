@@ -20,6 +20,33 @@ const DATABASE = "marcou_social";
 let passed = 0;
 let failed = 0;
 
+/**
+ * Data dinâmica futura: a próxima terça-feira (dia 2) a partir de amanhã.
+ *
+ * O provider de teste tem expediente só na terça (09:00-12:00 BRT); datas
+ * fixas no passado causavam slot_in_the_past quando o harness rodava depois
+ * da data fixada. 09:00 BRT = 12:00Z.
+ */
+function nextTuesdayIso() {
+  const now = new Date();
+  const day = (now.getUTCDay() + 1) % 7;
+  const daysUntil = ((2 - day + 7) % 7) + 1;
+  const d = new Date(now);
+  d.setUTCDate(d.getUTCDate() + daysUntil);
+  return d.toISOString().slice(0, 10);
+}
+
+const TUESDAY = nextTuesdayIso();
+const TUESDAY_09_BRT = `${TUESDAY}T12:00:00.000Z`;
+
+/** Data seguinte (yyyy-mm-dd) a partir de uma data base. */
+function nextDay(dayStr) {
+  const [y, mo, d] = dayStr.split("-").map(Number);
+  const d2 = new Date(Date.UTC(y, mo - 1, d));
+  d2.setUTCDate(d2.getUTCDate() + 1);
+  return d2.toISOString().slice(0, 10);
+}
+
 function check(name, condition, extra = "") {
   if (condition) {
     passed += 1;
@@ -736,7 +763,7 @@ try {
       `select * from public.create_booking(
          'social-prov-a',
          $1::uuid,
-         '2026-12-01T12:00:00Z'::timestamptz,
+         '${TUESDAY_09_BRT}'::timestamptz,
          'Cliente ACL',
          '47999999999',
          $2
@@ -978,8 +1005,8 @@ try {
   );
   const schedule = await anonClient.query(
     `select public.get_provider_schedule(
-       'social-prov-a', $1::uuid, '2026-12-01'::date,
-       '2026-12-01T00:00:00Z'::timestamptz, '2026-12-02T00:00:00Z'::timestamptz
+       'social-prov-a', $1::uuid, '${TUESDAY}'::date,
+       '${TUESDAY}T00:00:00Z'::timestamptz, '${nextDay(TUESDAY)}T00:00:00Z'::timestamptz
      ) as value`,
     [serviceA],
   );
