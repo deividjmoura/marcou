@@ -50,6 +50,7 @@ const PUBLIC_READ_TABLES = [
 
 /** Tabelas operacionais: RLS ativa, nenhuma política, nenhum privilégio de cliente. */
 const INTERNAL_ONLY_TABLES = [
+  "social_media_objects",
   "app_runtime_config",
   "booking_calendar_events",
   "calendar_connections",

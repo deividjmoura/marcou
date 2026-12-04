@@ -499,3 +499,17 @@ export async function getSocialAuthor(slug: string): Promise<SocialAuthorResult>
 export function demoMediaPath(fileName: string): string {
   return path.join(process.cwd(), "fixtures", "social-demo", "media", fileName);
 }
+
+/** Public route resolver: only inspected media of published posts/providers. */
+export async function getPublicPostMediaUrl(postId: string, position: number): Promise<string | null> {
+  if (!backendDecision().enabled || !isSupabaseConfigured() || !isUuid(postId) || !Number.isInteger(position) || position < 0 || position > 3) return null;
+  try {
+    const { socialMediaAdmin } = await import("@/lib/social/media-admin");
+    const admin = socialMediaAdmin();
+    const { data, error } = await admin.rpc("resolve_social_post_media", { p_post: postId, p_position: position });
+    if (error || typeof data !== "string" || !/^providers\/[0-9a-f-]{36}\/posts\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.webp$/.test(data)) return null;
+    return admin.storage.from("service-images").getPublicUrl(data).data.publicUrl;
+  } catch {
+    return null;
+  }
+}
