@@ -2,7 +2,7 @@
 
 Última confirmação do responsável: 04/12/2026.
 
-## Identificação confirmada
+## Identificação operacional atual
 
 | Ambiente | Projeto Supabase | Região | Situação |
 |---|---|---|---|
