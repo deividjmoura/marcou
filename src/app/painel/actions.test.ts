@@ -2,8 +2,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createService, updateService } from "@/server/services";
 import { uploadServiceImage, removeServiceImage } from "@/server/service-images";
 import { uploadProviderAvatar, removeProviderAvatar } from "@/server/provider-avatar";
+import { uploadProviderCover, removeProviderCover } from "@/server/media";
 import { getOwnedProvider } from "@/server/bookings";
-import { saveProviderAvatarAction, saveServiceAction } from "./actions";
+import {
+  saveProviderAvatarAction,
+  saveProviderCoverAction,
+  saveServiceAction,
+} from "./actions";
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/env", () => ({ isSupabaseConfigured: vi.fn(() => true) }));
@@ -15,6 +20,10 @@ vi.mock("@/server/service-images", () => ({
 vi.mock("@/server/provider-avatar", () => ({
   uploadProviderAvatar: vi.fn(async () => ({ cleanupWarning: false })),
   removeProviderAvatar: vi.fn(async () => ({ cleanupWarning: false })),
+}));
+vi.mock("@/server/media", () => ({
+  uploadProviderCover: vi.fn(async () => ({ cleanupWarning: false })),
+  removeProviderCover: vi.fn(async () => ({ cleanupWarning: false })),
 }));
 vi.mock("@/server/feature-flags", () => ({
   isSocialFeatureEnabled: vi.fn(async () => false),
@@ -49,7 +58,21 @@ const mockedUploadServiceImage = vi.mocked(uploadServiceImage);
 const mockedRemoveServiceImage = vi.mocked(removeServiceImage);
 const mockedUploadProviderAvatar = vi.mocked(uploadProviderAvatar);
 const mockedRemoveProviderAvatar = vi.mocked(removeProviderAvatar);
+const mockedUploadProviderCover = vi.mocked(uploadProviderCover);
+const mockedRemoveProviderCover = vi.mocked(removeProviderCover);
 const mockedGetOwnedProvider = vi.mocked(getOwnedProvider);
+
+function validServiceImage(): File {
+  const bytes = new Uint8Array(45);
+  bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 0);
+  new DataView(bytes.buffer).setUint32(8, 13, false);
+  bytes.set([0x49, 0x48, 0x44, 0x52], 12);
+  new DataView(bytes.buffer).setUint32(16, 20, false);
+  new DataView(bytes.buffer).setUint32(20, 10, false);
+  bytes.set([8, 6, 0, 0, 0], 24);
+  bytes.set([0x49, 0x45, 0x4e, 0x44], 37);
+  return new File([bytes], "servico.png", { type: "image/png" });
+}
 
 function serviceForm(price: string, deposit: string, extra: Record<string, string> = {}) {
   const form = new FormData();
@@ -59,6 +82,7 @@ function serviceForm(price: string, deposit: string, extra: Record<string, strin
   form.set("bufferMinutes", "0");
   form.set("price", price);
   form.set("deposit", deposit);
+  form.set("image", validServiceImage());
   for (const [key, value] of Object.entries(extra)) form.set(key, value);
   return form;
 }
@@ -72,6 +96,11 @@ describe("saveServiceAction: preço e sinal em reais", () => {
     mockedUploadProviderAvatar.mockReset().mockResolvedValue({ cleanupWarning: false });
     mockedRemoveProviderAvatar.mockReset().mockResolvedValue({ cleanupWarning: false });
     mockedGetOwnedProvider.mockResolvedValue({ id: "provider-1", slug: "studio-ana" } as never);
+    mockedCreateService.mockResolvedValue({ id: "service-1" } as never);
+    mockedUpdateService.mockResolvedValue({
+      id: "service-1",
+      requires_image: false,
+    } as never);
   });
 
   const savedCents = () => mockedCreateService.mock.calls[0]?.[1];
@@ -138,16 +167,8 @@ describe("saveServiceAction: preço e sinal em reais", () => {
   });
 
   it("envia imagem validada após criar o serviço", async () => {
-    const bytes = new Uint8Array(45);
-    bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 0);
-    new DataView(bytes.buffer).setUint32(8, 13, false);
-    bytes.set([0x49, 0x48, 0x44, 0x52], 12);
-    new DataView(bytes.buffer).setUint32(16, 20, false);
-    new DataView(bytes.buffer).setUint32(20, 10, false);
-    bytes.set([8, 6, 0, 0, 0], 24);
-    bytes.set([0x49, 0x45, 0x4e, 0x44], 37);
     const form = serviceForm("50", "0");
-    form.set("image", new File([bytes], "servico.png", { type: "image/png" }));
+    form.set("image", validServiceImage());
     mockedCreateService.mockResolvedValue({ id: "service-1" } as never);
     mockedUploadServiceImage.mockResolvedValue({ cleanupWarning: false });
 
@@ -155,8 +176,22 @@ describe("saveServiceAction: preço e sinal em reais", () => {
 
     expect(result).toEqual({ success: "Serviço criado." });
     expect(mockedUploadServiceImage).toHaveBeenCalledWith(
-      "provider-1", "service-1", expect.any(File),
+      "provider-1",
+      "service-1",
+      expect.any(File),
     );
+  });
+
+  it("retorna savedServiceId quando o serviço foi criado mas o upload da imagem falhou", async () => {
+    const form = serviceForm("50", "0");
+    form.set("image", validServiceImage());
+    mockedCreateService.mockResolvedValue({ id: "service-partial-1" } as never);
+    mockedUploadServiceImage.mockRejectedValueOnce(new Error("Falha no Storage"));
+
+    const result = await saveServiceAction({}, form);
+
+    expect(result.savedServiceId).toBe("service-partial-1");
+    expect(result.error).toMatch(/O serviço foi salvo, mas a imagem não foi enviada/);
   });
 
   it("remove a referência da imagem quando solicitado na edição", async () => {
@@ -165,7 +200,11 @@ describe("saveServiceAction: preço e sinal em reais", () => {
       serviceId: "123e4567-e89b-12d3-a456-426614174000",
       removeImage: "true",
     });
-    mockedUpdateService.mockResolvedValue({ id: "service-1" } as never);
+    form.delete("image");
+    mockedUpdateService.mockResolvedValue({
+      id: "service-1",
+      requires_image: false,
+    } as never);
     mockedRemoveServiceImage.mockResolvedValue({ cleanupWarning: false });
 
     const result = await saveServiceAction({}, form);
@@ -192,6 +231,61 @@ describe("saveServiceAction: preço e sinal em reais", () => {
   });
 });
 
+describe("saveServiceAction: imagem obrigatória para novos serviços (#52/#84)", () => {
+  beforeEach(() => {
+    mockedCreateService.mockReset();
+    mockedUpdateService.mockReset();
+    mockedUploadServiceImage.mockReset().mockResolvedValue({ cleanupWarning: false });
+    mockedRemoveServiceImage.mockReset().mockResolvedValue({ cleanupWarning: false });
+    mockedGetOwnedProvider.mockResolvedValue({ id: "provider-1", slug: "studio-ana" } as never);
+  });
+
+  it("rejeita criar serviço sem imagem e não insere o serviço", async () => {
+    const form = serviceForm("50", "0");
+    form.delete("image");
+
+    const result = await saveServiceAction({}, form);
+
+    expect(result.error).toMatch(/Selecione a imagem do serviço/);
+    expect(mockedCreateService).not.toHaveBeenCalled();
+    expect(mockedUploadServiceImage).not.toHaveBeenCalled();
+  });
+
+  it("permite atualizar serviço sem nova imagem mesmo quando exige imagem", async () => {
+    const form = serviceForm("50", "0", {
+      intent: "update",
+      serviceId: "123e4567-e89b-12d3-a456-426614174000",
+    });
+    form.delete("image");
+    mockedUpdateService.mockResolvedValue({
+      id: "service-1",
+      requires_image: true,
+    } as never);
+
+    const result = await saveServiceAction({}, form);
+
+    expect(result).toEqual({ success: "Serviço atualizado." });
+    expect(mockedUploadServiceImage).not.toHaveBeenCalled();
+  });
+
+  it("bloqueia a remoção da imagem em serviço que exige imagem", async () => {
+    const form = serviceForm("50", "0", {
+      intent: "update",
+      serviceId: "123e4567-e89b-12d3-a456-426614174000",
+      removeImage: "true",
+    });
+    form.delete("image");
+    mockedUpdateService.mockResolvedValue({
+      id: "service-1",
+      requires_image: true,
+    } as never);
+
+    const result = await saveServiceAction({}, form);
+
+    expect(result.error).toMatch(/não pode ser removida/);
+    expect(mockedRemoveServiceImage).not.toHaveBeenCalled();
+  });
+});
 
 describe("saveProviderAvatarAction: foto do profissional", () => {
   beforeEach(() => {
@@ -255,5 +349,48 @@ describe("saveProviderAvatarAction: foto do profissional", () => {
 
     expect(result.error).toMatch(/não configurou seu negócio/i);
     expect(mockedUploadProviderAvatar).not.toHaveBeenCalled();
+  });
+});
+
+describe("saveProviderCoverAction: capa do negócio", () => {
+  beforeEach(() => {
+    mockedUploadProviderCover.mockReset().mockResolvedValue({ cleanupWarning: false });
+    mockedRemoveProviderCover.mockReset().mockResolvedValue({ cleanupWarning: false });
+    mockedGetOwnedProvider.mockResolvedValue({ id: "provider-1", slug: "studio-ana" } as never);
+  });
+
+  function validPngFile() {
+    const bytes = new Uint8Array(45);
+    bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 0);
+    new DataView(bytes.buffer).setUint32(8, 13, false);
+    bytes.set([0x49, 0x48, 0x44, 0x52], 12);
+    new DataView(bytes.buffer).setUint32(16, 20, false);
+    new DataView(bytes.buffer).setUint32(20, 10, false);
+    bytes.set([8, 6, 0, 0, 0], 24);
+    bytes.set([0x49, 0x45, 0x4e, 0x44], 37);
+    return new File([bytes], "cover.png", { type: "image/png" });
+  }
+
+  it("deriva o prestador da sessão e envia somente arquivo validado", async () => {
+    const form = new FormData();
+    const file = validPngFile();
+    form.set("cover", file);
+
+    const result = await saveProviderCoverAction({}, form);
+
+    expect(result).toEqual({ success: "Capa do perfil atualizada." });
+    expect(mockedGetOwnedProvider).toHaveBeenCalledWith("user-1");
+    expect(mockedUploadProviderCover).toHaveBeenCalledWith("provider-1", file);
+  });
+
+  it("remove a capa da sessão ignorando providerId arbitrário", async () => {
+    const form = new FormData();
+    form.set("intent", "remove");
+    form.set("providerId", "provider-victim");
+
+    const result = await saveProviderCoverAction({}, form);
+
+    expect(result).toEqual({ success: "Capa do perfil removida." });
+    expect(mockedRemoveProviderCover).toHaveBeenCalledWith("provider-1");
   });
 });

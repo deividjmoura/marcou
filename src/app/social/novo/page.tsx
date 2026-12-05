@@ -3,7 +3,9 @@ import Link from "next/link";
 import styles from "../social.module.css";
 import { DemoBanner } from "../_components/demo-banner";
 import { Composer, type ComposerServiceOption } from "./composer";
+import { MyPostsPanel } from "./my-posts";
 import { shareOrigin } from "@/lib/social/share-url";
+import { getMySocialPosts, getMySocialProvider } from "@/server/social-engagement";
 import { getSocialFeed } from "@/server/social";
 
 export const dynamic = "force-dynamic";
@@ -14,18 +16,24 @@ export const metadata: Metadata = {
 };
 
 export default async function NewSocialPostPage() {
-  const [feed, origin] = await Promise.all([getSocialFeed({ limit: 24 }), shareOrigin()]);
+  const [feed, origin, provider] = await Promise.all([
+    getSocialFeed({ limit: 24 }),
+    shareOrigin(),
+    getMySocialProvider(),
+  ]);
 
-  if (feed.status === "unavailable") {
+  const realMode = provider !== null;
+  const myPosts = realMode ? ((await getMySocialPosts()) ?? []) : [];
+
+  if (feed.status === "unavailable" && !realMode) {
     return (
       <main className={styles.page}>
         <section className={styles.emptyState}>
           <span className={styles.eyebrow}>EM PREPARAÇÃO</span>
           <h1 className={styles.emptyTitle}>Publicar ainda não está disponível</h1>
           <p className={styles.emptyLead}>
-            A criação de publicações depende do schema social e da política de moderação, que
-            ainda serão aprovados. Enquanto isso, você pode organizar seus serviços e sua
-            agenda no painel.
+            A criação de publicações depende do schema social e de um perfil profissional no
+            painel. Enquanto isso, você pode organizar seus serviços e sua agenda no painel.
           </p>
           <div className={styles.publishBar}>
             <Link className={styles.primaryButton} href="/painel">
@@ -40,22 +48,31 @@ export default async function NewSocialPostPage() {
     );
   }
 
-  // Serviços disponíveis para vínculo. Na demonstração, vêm do próprio conteúdo
-  // fictício; com o backend real, serão os serviços ativos do profissional logado.
-  const services = new Map<string, ComposerServiceOption>();
-  for (const post of feed.posts) {
-    const service = post.service;
-    if (service?.name && !services.has(service.name)) {
-      services.set(service.name, {
-        id: service.id ?? service.name,
-        name: service.name,
-        durationMinutes: service.durationMinutes ?? null,
-        priceCents: service.priceCents ?? null,
-      });
+  let services: ComposerServiceOption[] = [];
+  if (realMode && provider) {
+    services = provider.services.map((service) => ({
+      id: service.id,
+      name: service.name,
+      durationMinutes: service.durationMinutes,
+      priceCents: service.priceCents,
+    }));
+  } else if (feed.status === "ready") {
+    const unique = new Map<string, ComposerServiceOption>();
+    for (const post of feed.posts) {
+      const service = post.service;
+      if (service?.name && !unique.has(service.name)) {
+        unique.set(service.name, {
+          id: service.id ?? service.name,
+          name: service.name,
+          durationMinutes: service.durationMinutes ?? null,
+          priceCents: service.priceCents ?? null,
+        });
+      }
     }
+    services = [...unique.values()];
   }
 
-  const authorName = "Seu perfil profissional";
+  const authorName = provider?.displayName ?? "Seu perfil profissional";
 
   return (
     <main className={styles.page}>
@@ -81,9 +98,21 @@ export default async function NewSocialPostPage() {
         </div>
       </header>
 
-      <DemoBanner notice={feed.demo.fixtureNotice} mode={feed.demo.mode === "local" ? "local" : "deploy-preview"} />
+      {realMode ? null : (
+        <DemoBanner
+          notice={feed.demo.fixtureNotice}
+          mode={feed.demo.mode === "local" ? "local" : "deploy-preview"}
+        />
+      )}
 
-      <Composer services={[...services.values()]} authorName={authorName} />
+      <Composer
+        services={services}
+        authorName={authorName}
+        realMode={realMode}
+        profileSlug={provider?.slug ?? null}
+      />
+
+      {realMode ? <MyPostsPanel posts={myPosts} /> : null}
     </main>
   );
 }

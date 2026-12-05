@@ -12,7 +12,9 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { isSupabaseConfigured } from "@/lib/env";
+import { RATE_LIMIT_POLICIES, retryAfterMessage, type RateLimitPolicy } from "@/lib/rate-limit";
 import { createClient } from "@/lib/supabase/server";
+import { enforceRateLimit } from "@/server/rate-limit";
 import { backendDecision } from "@/server/social";
 
 export interface EngagementResult {
@@ -42,8 +44,23 @@ const REPORT_REASONS = z.enum([
   "other",
 ]);
 
-async function actionContext(): Promise<
-  { ok: false; result: EngagementResult } | { ok: true; supabase: Awaited<ReturnType<typeof createClient>> }
+const SOCIAL_POST_KINDS_SCHEMA = z.enum([
+  "result",
+  "before_after",
+  "portfolio",
+  "product",
+  "news",
+  "tip",
+  "service",
+]);
+/** Gestão do próprio conteúdo; moderação (#105) tem status próprios. */
+const OWNER_POST_STATUS = z.enum(["draft", "published", "archived"]);
+
+async function actionContext(
+  policy: RateLimitPolicy,
+): Promise<
+  | { ok: false; result: EngagementResult }
+  | { ok: true; supabase: Awaited<ReturnType<typeof createClient>>; userId: string }
 > {
   if (!backendDecision().enabled || !isSupabaseConfigured()) {
     return {
@@ -61,7 +78,15 @@ async function actionContext(): Promise<
     };
   }
 
-  return { ok: true, supabase };
+  const limit = await enforceRateLimit(policy, { identifier: data.user.id });
+  if (!limit.allowed) {
+    return {
+      ok: false,
+      result: { ok: false, message: retryAfterMessage(limit.retryAfterSeconds) },
+    };
+  }
+
+  return { ok: true, supabase, userId: data.user.id };
 }
 
 function failureToResult(error: unknown, fallback: string): EngagementResult {
@@ -76,6 +101,18 @@ function failureToResult(error: unknown, fallback: string): EngagementResult {
     "não é possível bloquear a própria conta",
     "não é possível silenciar a própria conta",
     "perfil não encontrado",
+    "perfil profissional não encontrado",
+    "tipo de publicação não suportado",
+    "legenda deve ter entre",
+    "serviço obrigatório",
+    "nome do produto deve ter entre",
+    "categoria não encontrada",
+    "serviço não disponível para vínculo",
+    "status não disponível para o titular",
+    "publicação não encontrada",
+    "publicação em moderação",
+    "exige imagem inspecionada",
+    "exige duas imagens inspecionadas",
     "descrição excede o limite",
     "motivo não suportado",
     "tipo de alvo não suportado",
@@ -93,7 +130,7 @@ export async function toggleLikeAction(postId: string): Promise<EngagementResult
   if (!parsed.success) {
     return { ok: false, message: "Publicação inválida." };
   }
-  const context = await actionContext();
+  const context = await actionContext(RATE_LIMIT_POLICIES.socialToggle);
   if (!context.ok) return context.result;
 
   try {
@@ -114,7 +151,7 @@ export async function toggleSaveAction(postId: string): Promise<EngagementResult
   if (!parsed.success) {
     return { ok: false, message: "Publicação inválida." };
   }
-  const context = await actionContext();
+  const context = await actionContext(RATE_LIMIT_POLICIES.socialToggle);
   if (!context.ok) return context.result;
 
   try {
@@ -134,7 +171,7 @@ export async function toggleFollowAction(providerId: string): Promise<Engagement
   if (!parsed.success) {
     return { ok: false, message: "Perfil inválido." };
   }
-  const context = await actionContext();
+  const context = await actionContext(RATE_LIMIT_POLICIES.socialToggle);
   if (!context.ok) return context.result;
 
   try {
@@ -161,7 +198,7 @@ export async function submitCommentAction(
   if (!parsedBody.success) {
     return { ok: false, message: parsedBody.error.issues[0]?.message ?? "Comentário inválido." };
   }
-  const context = await actionContext();
+  const context = await actionContext(RATE_LIMIT_POLICIES.socialComment);
   if (!context.ok) return context.result;
 
   try {
@@ -182,7 +219,7 @@ export async function removeCommentAction(commentId: string): Promise<Engagement
   if (!parsed.success) {
     return { ok: false, message: "Comentário inválido." };
   }
-  const context = await actionContext();
+  const context = await actionContext(RATE_LIMIT_POLICIES.socialComment);
   if (!context.ok) return context.result;
 
   try {
@@ -202,7 +239,7 @@ export async function toggleBlockAction(providerId: string): Promise<EngagementR
   if (!parsed.success) {
     return { ok: false, message: "Perfil inválido." };
   }
-  const context = await actionContext();
+  const context = await actionContext(RATE_LIMIT_POLICIES.socialToggle);
   if (!context.ok) return context.result;
 
   try {
@@ -225,7 +262,7 @@ export async function setMuteAction(
   if (!parsed.success) {
     return { ok: false, message: "Perfil inválido." };
   }
-  const context = await actionContext();
+  const context = await actionContext(RATE_LIMIT_POLICIES.socialToggle);
   if (!context.ok) return context.result;
 
   try {
@@ -257,7 +294,7 @@ export async function reportAction(
   if (trimmed.length > 1000) {
     return { ok: false, message: "Descrição excede o limite de 1000 caracteres." };
   }
-  const context = await actionContext();
+  const context = await actionContext(RATE_LIMIT_POLICIES.socialReport);
   if (!context.ok) return context.result;
 
   try {
@@ -272,5 +309,79 @@ export async function reportAction(
     return { ok: true, state: (data ?? {}) as Record<string, unknown> };
   } catch (error) {
     return failureToResult(error, "Não foi possível registrar a denúncia.");
+  }
+}
+
+export async function createPostAction(
+  kind: string,
+  caption: string,
+  serviceId: string | null,
+  categorySlug: string | null,
+  productName: string | null = null,
+): Promise<EngagementResult> {
+  const parsedKind = SOCIAL_POST_KINDS_SCHEMA.safeParse(kind);
+  const parsedService = serviceId ? z.string().uuid().safeParse(serviceId) : null;
+  const trimmed = caption.trim();
+  const trimmedProduct = (productName ?? "").trim();
+
+  if (!parsedKind.success) {
+    return { ok: false, message: "Tipo de publicação não suportado." };
+  }
+  if (parsedService && !parsedService.success) {
+    return { ok: false, message: "Serviço inválido." };
+  }
+  if (kind === "service" && !serviceId) {
+    return { ok: false, message: "Selecione o serviço que deseja divulgar." };
+  }
+  if (kind === "product" && (trimmedProduct.length < 2 || trimmedProduct.length > 80)) {
+    return { ok: false, message: "Nome do produto deve ter entre 2 e 80 caracteres." };
+  }
+  if (trimmed.length < 12 || trimmed.length > 600) {
+    return { ok: false, message: "Legenda deve ter entre 12 e 600 caracteres." };
+  }
+  const context = await actionContext(RATE_LIMIT_POLICIES.socialPost);
+  if (!context.ok) return context.result;
+
+  try {
+    const { data, error } = await context.supabase.rpc("create_social_post", {
+      p_kind: kind,
+      p_caption: trimmed,
+      p_service_id: serviceId ?? null,
+      p_category_slug: categorySlug ?? null,
+      p_product_name: kind === "product" ? trimmedProduct : null,
+    });
+    if (error) return failureToResult(error, "Não foi possível criar a publicação.");
+    revalidateSocial();
+    return { ok: true, state: (data ?? {}) as Record<string, unknown> };
+  } catch (error) {
+    return failureToResult(error, "Não foi possível criar a publicação.");
+  }
+}
+
+export async function setPostStatusAction(
+  postId: string,
+  status: string,
+): Promise<EngagementResult> {
+  const parsedPost = z.string().uuid().safeParse(postId);
+  const parsedStatus = OWNER_POST_STATUS.safeParse(status);
+  if (!parsedPost.success) {
+    return { ok: false, message: "Publicação inválida." };
+  }
+  if (!parsedStatus.success) {
+    return { ok: false, message: "Status não disponível para o titular." };
+  }
+  const context = await actionContext(RATE_LIMIT_POLICIES.socialPost);
+  if (!context.ok) return context.result;
+
+  try {
+    const { data, error } = await context.supabase.rpc("set_social_post_status", {
+      p_post_id: postId,
+      p_status: status,
+    });
+    if (error) return failureToResult(error, "Não foi possível atualizar a publicação.");
+    revalidateSocial();
+    return { ok: true, state: (data ?? {}) as Record<string, unknown> };
+  } catch (error) {
+    return failureToResult(error, "Não foi possível atualizar a publicação.");
   }
 }

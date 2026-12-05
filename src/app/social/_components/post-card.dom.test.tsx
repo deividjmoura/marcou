@@ -108,8 +108,8 @@ describe("SocialPostCard", () => {
     expect(mediaLink.getAttribute("href")).toBe("/social/post/post-9");
     expect(mediaLink.getAttribute("tabindex")).toBe("-1");
 
-    // Agendar é a ação primária do serviço; conhecer o profissional é terciária.
-    expect(byText("Agendar").getAttribute("href")).toBe("/p/helena");
+    // Agendar é a ação primária do serviço (pré-selecionando ?service=<id>); conhecer o profissional é terciária.
+    expect(byText("Agendar").getAttribute("href")).toBe("/p/helena?service=svc-1");
     expect(byText("Abrir").getAttribute("href")).toBe("/social/post/post-9");
     expect(byText("Conhecer o profissional").getAttribute("href")).toBe("/social/p/helena");
 

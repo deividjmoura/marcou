@@ -1338,13 +1338,21 @@ console.log("\n[schedulers multi-serviço: expiração e lembretes]");
     return result.rows[0];
   }
 
-  // Datas futuras fixas (2026-12-10 e 2026-12-11) para testes de expiração.
-  // 09:00 BRT = 12:00Z; 10:00 BRT = 13:00Z (início do 2º serviço); 11:00 BRT = 14:00Z; 14:00 BRT = 17:00Z; 17:00 BRT = 20:00Z.
-  const MS_EXP_PAY = "2026-12-10T12:00:00.000Z";
-  const MS_EXP_PAY_SECOND_SVC = "2026-12-10T13:00:00.000Z";
-  const MS_EXP_REV = "2026-12-10T15:00:00.000Z";
-  const MS_LIVE_HOLD = "2026-12-10T18:00:00.000Z";
-  const MS_CONFIRMED_FUTURE = "2026-12-10T21:00:00.000Z";
+  // Datas futuras dinâmicas (+5 a +8 dias) para evitar bombas-relógio de calendário.
+  // 09:00 BRT = 12:00Z; 10:00 BRT = 13:00Z (início do 2º serviço); 14:00 BRT = 17:00Z.
+  const futureUtcDay = (offsetDays) => {
+    const d = new Date(Date.now() + offsetDays * 86_400_000);
+    return d.toISOString().slice(0, 10);
+  };
+  const MS_DAY_1 = futureUtcDay(5);
+  const MS_DAY_2 = futureUtcDay(6);
+  const MS_DAY_3 = futureUtcDay(7);
+  const MS_DAY_4 = futureUtcDay(8);
+  const MS_EXP_PAY = `${MS_DAY_1}T12:00:00.000Z`;
+  const MS_EXP_PAY_SECOND_SVC = `${MS_DAY_1}T13:00:00.000Z`;
+  const MS_EXP_REV = `${MS_DAY_1}T15:00:00.000Z`;
+  const MS_LIVE_HOLD = `${MS_DAY_1}T18:00:00.000Z`;
+  const MS_CONFIRMED_FUTURE = `${MS_DAY_1}T21:00:00.000Z`;
 
   const multiExpPay = await createMultiBooking(
     customerMS1Client,
@@ -1411,10 +1419,15 @@ console.log("\n[schedulers multi-serviço: expiração e lembretes]");
   const scheduleBeforeExpire = (
     await anonMS.query(
       `select public.get_provider_schedule(
-         'multi-sched', $1::uuid[], '2026-12-10'::date,
-         '2026-12-10T03:00:00Z'::timestamptz, '2026-12-11T03:00:00Z'::timestamptz
+         'multi-sched', $1::uuid[], $2::date,
+         $3::timestamptz, $4::timestamptz
        ) as data`,
-      [[svcCorte, svcBarba]],
+      [
+        [svcCorte, svcBarba],
+        MS_DAY_1,
+        `${MS_DAY_1}T03:00:00Z`,
+        `${MS_DAY_2}T03:00:00Z`,
+      ],
     )
   ).rows[0].data;
   check(
@@ -1422,7 +1435,7 @@ console.log("\n[schedulers multi-serviço: expiração e lembretes]");
     scheduleBeforeExpire.busy.some(
       (b) =>
         new Date(b.startsAt).toISOString() === MS_EXP_PAY &&
-        new Date(b.occupiedUntil).toISOString() === "2026-12-10T13:40:00.000Z",
+        new Date(b.occupiedUntil).toISOString() === `${MS_DAY_1}T13:40:00.000Z`,
     ),
     JSON.stringify(scheduleBeforeExpire.busy),
   );
@@ -1507,10 +1520,15 @@ console.log("\n[schedulers multi-serviço: expiração e lembretes]");
   const scheduleAfterExpire = (
     await anonMS.query(
       `select public.get_provider_schedule(
-         'multi-sched', $1::uuid[], '2026-12-10'::date,
-         '2026-12-10T03:00:00Z'::timestamptz, '2026-12-11T03:00:00Z'::timestamptz
+         'multi-sched', $1::uuid[], $2::date,
+         $3::timestamptz, $4::timestamptz
        ) as data`,
-      [[svcCorte, svcBarba]],
+      [
+        [svcCorte, svcBarba],
+        MS_DAY_1,
+        `${MS_DAY_1}T03:00:00Z`,
+        `${MS_DAY_2}T03:00:00Z`,
+      ],
     )
   ).rows[0].data;
   check(
@@ -1533,8 +1551,8 @@ console.log("\n[schedulers multi-serviço: expiração e lembretes]");
   );
 
   // Expiração inline em create_booking(text, uuid[], ...) colidindo apenas na faixa do 2º serviço.
-  const MS_INLINE_START = "2026-12-11T12:00:00.000Z"; // 09:00-10:40 BRT
-  const MS_INLINE_COLLIDE_SECOND = "2026-12-11T13:15:00.000Z"; // 10:15 BRT (dentro do 2º serviço)
+  const MS_INLINE_START = `${MS_DAY_2}T12:00:00.000Z`; // 09:00-10:40 BRT
+  const MS_INLINE_COLLIDE_SECOND = `${MS_DAY_2}T13:15:00.000Z`; // 10:15 BRT (dentro do 2º serviço)
   const inlineStale = await createMultiBooking(
     customerMS1Client,
     [svcCorte, svcBarba],
@@ -1644,7 +1662,7 @@ console.log("\n[schedulers multi-serviço: expiração e lembretes]");
   const multiReminderCancelled = await createMultiBooking(
     customerMS2Client,
     [svcCorte, svcBarba],
-    "2026-12-12T12:00:00.000Z",
+    `${MS_DAY_3}T12:00:00.000Z`,
     `ms-rem-cancelled-${uuid()}`,
     "Cliente Multi Cancelado",
   );
@@ -1753,7 +1771,7 @@ console.log("\n[schedulers multi-serviço: expiração e lembretes]");
   const multiConcurrentReminder = await createMultiBooking(
     customerMS2Client,
     [svcCorte, svcBarba],
-    "2026-12-13T12:00:00.000Z",
+    `${MS_DAY_4}T12:00:00.000Z`,
     `ms-rem-concurrent-${uuid()}`,
     "Cliente Multi Concorrente",
   );
@@ -2299,13 +2317,16 @@ console.log("\n[preferências de notificação (#13)]");
 
     // 4. Preferência desligada não gera notificação para quem desligou, mas gera para a outra parte;
     //    e cancelamento pelo prestador continua gerando notificação obrigatória para o cliente.
+    const prefFutureDay = new Date(Date.now() + 15 * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
     const prefBooking = (
       await prefCust1Client.query(
         `select * from public.create_booking($1, $2::uuid, $3::timestamptz, $4, $5, $6)`,
         [
           "prov-notif-prefs",
           prefServiceId,
-          "2026-12-20T14:00:00.000Z",
+          `${prefFutureDay}T14:00:00.000Z`,
           "Cliente Privado NomeCompleto",
           "+5547999991111",
           `pref-b1-${uuid()}`,

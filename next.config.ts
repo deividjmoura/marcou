@@ -8,15 +8,29 @@ const PRIVATE_CACHE_HEADERS = [
 ];
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  experimental: { serverActions: { bodySizeLimit: "21mb" } },
+  serverExternalPackages: ["tesseract.js", "tesseract.js-core", "sharp"],
+  // Netlify expõe CONTEXT e DEPLOY_PRIME_URL apenas durante o build (não como
+  // variáveis de runtime das Functions). Capturamos esses metadados públicos
+  // para que trustedAppOrigin() resolva a origem exata de Deploy Previews sem
+  // depender de Host/X-Forwarded-Host.
+  env: {
+    MARCOU_AUTH_DEPLOY_CONTEXT: process.env.CONTEXT ?? "",
+    MARCOU_AUTH_DEPLOY_PRIME_URL: process.env.DEPLOY_PRIME_URL ?? "",
+  },
   // Apenas o servidor de desenvolvimento usa esta lista: o preview do ambiente
   // roda o Next atrás de um proxy (host `*.e2b.app`) e, sem isso, os assets do
   // cliente são bloqueados por cross-origin. Não afeta produção.
   allowedDevOrigins: ["*.e2b.app", "localhost", "127.0.0.1"],
-  // As fixtures da demonstração social são lidas do disco em tempo de execução
-  // (nunca importadas pelo bundle). O tracing garante que elas existam na função
-  // do Deploy Preview; com o gate fechado a rota responde 404 e nada é servido.
+  // As fixtures da demonstração social e o modelo local do Tesseract são lidos
+  // do disco em tempo de execução (nunca via CDN externo).
   outputFileTracingIncludes: {
-    "/social/**": ["./fixtures/social-demo/**"],
+    "/social/**": [
+      "./fixtures/social-demo/**",
+      "./node_modules/@tesseract.js-data/**",
+      "./node_modules/tesseract.js/**",
+      "./node_modules/tesseract.js-core/**",
+    ],
   },
   async headers() {
     const security = [{ source: "/:path*", headers: getSecurityHeaders() }];

@@ -6,7 +6,12 @@ import { SupabaseConfigWarning } from "@/components/supabase-config-warning";
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string; error?: string; passwordUpdated?: string }>;
+  searchParams: Promise<{
+    next?: string;
+    error?: string;
+    passwordUpdated?: string;
+    conta?: string;
+  }>;
 }) {
   const params = await searchParams;
 
@@ -19,15 +24,18 @@ export default async function LoginPage({
     );
   }
 
+  const successMessage =
+    params.passwordUpdated === "1"
+      ? "Senha atualizada com sucesso. Entre com sua nova senha."
+      : params.conta === "encerrada"
+        ? "Sua conta e seus dados pessoais foram excluídos conforme solicitado."
+        : undefined;
+
   return (
     <LoginForm
       next={params.next}
       errorMessage={safeLoginErrorMessage(params.error)}
-      successMessage={
-        params.passwordUpdated === "1"
-          ? "Senha atualizada com sucesso. Entre com sua nova senha."
-          : undefined
-      }
+      successMessage={successMessage}
     />
   );
 }

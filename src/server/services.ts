@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { minutesToTimeString, timeStringToMinutes } from "@/lib/time";
+import { optimizedMediaUrl } from "./media-variants";
 import type {
   AvailabilityExceptionInput,
   AvailabilityRuleInput,
@@ -10,7 +11,7 @@ import type {
 import type { ServiceDiscoveryInput } from "@/domain/discovery/discovery";
 import type { AvailabilityExceptionRow, AvailabilityRuleRow, Provider, Service } from "./bookings";
 
-function fail(error: { message?: string | null } | null): never {
+function fail(error: { code?: string | null; message?: string | null } | null): never {
   if (error?.message?.includes("customer_location_requires_service_area")) {
     throw new Error(
       "Cadastre uma área de atendimento antes de oferecer serviço no local do cliente.",
@@ -19,7 +20,13 @@ function fail(error: { message?: string | null } | null): never {
   if (error?.message?.includes("service_category_not_published")) {
     throw new Error("Selecione uma categoria publicada e disponível.");
   }
-  throw new Error(error?.message ?? "Não foi possível concluir a operação.");
+  if (error?.message?.includes("provider_slug_reserved")) {
+    throw new Error("Este endereço é reservado pela plataforma. Escolha outro.");
+  }
+  if (error?.code === "23505") {
+    throw new Error("Já existe um registro com esses dados.");
+  }
+  throw new Error("Não foi possível concluir a operação.");
 }
 
 export async function listServicesForOwner(
@@ -37,7 +44,9 @@ export async function listServicesForOwner(
   return (data ?? []).map((service) => ({
     ...service,
     image_url: service.image_path
-      ? supabase.storage.from("service-images").getPublicUrl(service.image_path).data.publicUrl
+      ? supabase.storage
+          .from("service-images")
+          .getPublicUrl(optimizedMediaUrl(service.image_path)).data.publicUrl
       : null,
   })) as Service[];
 }
@@ -59,6 +68,8 @@ export async function createService(
       deposit_cents: input.depositCents,
       buffer_minutes: input.bufferMinutes,
       is_active: true,
+      // #52/#84: novos serviços exigem imagem validada pelo pipeline único.
+      requires_image: true,
       ...(discovery
         ? {
             category_id: discovery.categoryId,

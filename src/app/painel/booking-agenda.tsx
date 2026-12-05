@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useActionState, useMemo, useState } from "react";
 import type { Booking } from "@/server/bookings";
 import {
   BOOKING_STATUS_CLASSES,
@@ -24,38 +24,50 @@ const PERIOD_OPTIONS: Array<{ id: AgendaPeriod; label: string }> = [
 ];
 
 function BookingActions({ booking }: { booking: Booking }) {
+  const [state, formAction, pending] = useActionState(providerBookingAction, {});
   return (
-    <div className="item-actions">
-      {booking.status === "pending_payment" ? (
-        <form action={providerBookingAction}>
-          <input type="hidden" name="bookingId" value={booking.id} />
-          <input type="hidden" name="event" value="proof_received" />
-          <button type="submit" className="btn btn-small">
-            Marcar comprovante
-          </button>
-        </form>
-      ) : null}
+    <div className="form-stack">
+      <div className="item-actions">
+        {booking.status === "pending_payment" ? (
+          <form action={formAction}>
+            <input type="hidden" name="bookingId" value={booking.id} />
+            <input type="hidden" name="event" value="proof_received" />
+            <button type="submit" className="btn btn-small" disabled={pending}>
+              Marcar comprovante
+            </button>
+          </form>
+        ) : null}
 
-      {booking.status === "pending_review" ? (
-        <form action={providerBookingAction}>
-          <input type="hidden" name="bookingId" value={booking.id} />
-          <input type="hidden" name="event" value="payment_approved" />
-          <button type="submit" className="btn btn-small">
-            Confirmar pagamento
-          </button>
-        </form>
-      ) : null}
+        {booking.status === "pending_review" ? (
+          <form action={formAction}>
+            <input type="hidden" name="bookingId" value={booking.id} />
+            <input type="hidden" name="event" value="payment_approved" />
+            <button type="submit" className="btn btn-small" disabled={pending}>
+              Confirmar pagamento
+            </button>
+          </form>
+        ) : null}
 
-      {booking.status === "pending_payment" ||
-      booking.status === "pending_review" ||
-      booking.status === "confirmed" ? (
-        <form action={providerBookingAction}>
-          <input type="hidden" name="bookingId" value={booking.id} />
-          <input type="hidden" name="event" value="cancel" />
-          <button type="submit" className="btn btn-small btn-ghost">
-            Cancelar
-          </button>
-        </form>
+        {booking.status === "pending_payment" ||
+        booking.status === "pending_review" ||
+        booking.status === "confirmed" ? (
+          <form action={formAction}>
+            <input type="hidden" name="bookingId" value={booking.id} />
+            <input type="hidden" name="event" value="cancel" />
+            <button
+              type="submit"
+              className="btn btn-small btn-ghost"
+              disabled={pending}
+            >
+              Cancelar
+            </button>
+          </form>
+        ) : null}
+      </div>
+      {state.error ? (
+        <p role="alert" className="field-error small">
+          {state.error}
+        </p>
       ) : null}
     </div>
   );
@@ -82,9 +94,11 @@ function emptyMessage(options: {
 export function BookingAgenda({
   bookings,
   failed = false,
+  hasMore = false,
 }: {
   bookings: Booking[];
   failed?: boolean;
+  hasMore?: boolean;
 }) {
   const [period, setPeriod] = useState<AgendaPeriod>("all");
   const [search, setSearch] = useState("");
@@ -127,6 +141,7 @@ export function BookingAgenda({
           <h2 id={headingId}>Agenda de agendamentos</h2>
           <p className="muted small" role="status" aria-live="polite">
             {countLabel}
+            {hasMore ? ` · exibindo os ${bookings.length} mais recentes` : ""}
           </p>
         </div>
       </div>

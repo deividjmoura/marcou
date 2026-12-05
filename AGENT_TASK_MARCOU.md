@@ -1,6 +1,9 @@
 # Marcou — estado atual e continuidade
 
-Última atualização: 04/12/2026
+Última atualização: 05/12/2026
+
+> **ALERTA CRÍTICO — AMBIENTES SUPABASE (04/12/2026):**
+> A ref `peornypgltuueubmsucm` (`sa-east-1`) é **PRODUÇÃO** (informado pelo responsável; tratar sempre como produção por segurança). Nunca a trate como staging. Nenhum agente pode executar migrations, SQL de escrita, testes persistentes, seeds, alterações de dados/schema/policies/grants/buckets ou configurações nesse projeto sem autorização explícita e específica. Um projeto STAGING separado **não está confirmado**; não invente nem deduza sua ref. Consulte `docs/AMBIENTES-SUPABASE.md`, fonte canônica obrigatória.
 
 ## Marcou Social — engajamento (Issue #90) — 04/12/2026
 

@@ -7,6 +7,7 @@ import { logoutAction } from "../(auth)/actions";
 import { NotificationBell } from "@/components/notification-bell";
 import { NotificationPreferencesForm } from "@/components/notification-preferences-form";
 import { AccountModeSwitcher } from "@/components/account-mode-switcher";
+import { PrivacyDangerZone } from "./privacy-danger-zone";
 import { countUnreadNotifications } from "@/server/notifications";
 import { listNotificationPreferences } from "@/server/notification-preferences";
 import { getOwnedProvider } from "@/server/bookings";
@@ -203,16 +204,12 @@ export default async function MinhaContaPage() {
         </dl>
       </section>
 
-      <aside className={styles.notice}>
-        <div>
-          <strong>Sobre a exclusão da conta</strong>
-          <p className="muted">
-            Estamos preparando essa opção com cuidado para informar os efeitos sobre
-            seus dados e eventuais agendamentos futuros antes de qualquer confirmação.
-          </p>
-        </div>
-        <span>Em breve</span>
-      </aside>
+      <div className={styles.section}>
+        <PrivacyDangerZone
+          hasProvider={Boolean(provider)}
+          providerName={provider?.display_name ?? null}
+        />
+      </div>
     </main>
   );
 }

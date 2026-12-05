@@ -52,7 +52,12 @@ describe("social/composer", () => {
 
     expect(validateComposerDraft(draft({ kind: "tip", media: [] })).valid).toBe(true);
     expect(validateComposerDraft(draft({ kind: "news", media: [] })).valid).toBe(true);
-    expect(validateComposerDraft(draft({ kind: "service", media: [] })).valid).toBe(true);
+    expect(
+      validateComposerDraft(draft({ kind: "service", media: [], serviceId: null })).errors.service,
+    ).toContain("Selecione o serviço");
+    expect(
+      validateComposerDraft(draft({ kind: "service", media: [], serviceId: "svc-1" })).valid,
+    ).toBe(true);
   });
 
   it("exige exatamente duas imagens em antes e depois", () => {

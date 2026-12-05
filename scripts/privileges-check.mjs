@@ -34,7 +34,6 @@ import pg from "pg";
 import { bootstrapStorageHarness } from "./storage-harness.mjs";
 
 const { Client } = pg;
-const MULTI_MIGRATION = "20261125120000_booking_multiple_services.sql";
 const SECURITY_MIGRATION = "20261125130000_table_privileges_matrix.sql";
 const HARDEN_MIGRATION = "20261125140000_harden_public_table_privileges.sql";
 const CALENDAR_MIGRATION = "20261125153000_google_calendar_sync.sql";
@@ -42,6 +41,8 @@ const CALENDAR_FENCING_MIGRATION = "20261128000000_calendar_worker_fencing.sql";
 const CALENDAR_REVOCATION_MIGRATION = "20261128000100_calendar_disconnect_revocation_retry.sql";
 const MEDIA_MIGRATION = "20261128000400_service_images_storage.sql";
 const AVATAR_MIGRATION = "20261128000600_provider_avatar_storage.sql";
+const COVER_MIGRATION = "20261205020000_provider_cover_and_media_variants.sql";
+const LGPD_DELETION_MIGRATION = "20261205050000_lgpd_account_and_provider_deletion.sql";
 /** Tabelas criadas pela migration do Calendar: só existem na fase after. */
 const CALENDAR_OBJECTS = ["calendar_connections", "calendar_sync_outbox", "booking_calendar_events"];
 /** Tabelas anteriores à convenção `revoke all … grant …`, endurecidas pela #125. */
@@ -55,7 +56,17 @@ const LEGACY_OBJECTS = [
   "booking_events",
   "notifications",
 ];
-const EXCLUDED_BEFORE = [SECURITY_MIGRATION, HARDEN_MIGRATION, CALENDAR_MIGRATION, CALENDAR_FENCING_MIGRATION, CALENDAR_REVOCATION_MIGRATION, MEDIA_MIGRATION, AVATAR_MIGRATION];
+const EXCLUDED_BEFORE = [
+  SECURITY_MIGRATION,
+  HARDEN_MIGRATION,
+  CALENDAR_MIGRATION,
+  CALENDAR_FENCING_MIGRATION,
+  CALENDAR_REVOCATION_MIGRATION,
+  MEDIA_MIGRATION,
+  AVATAR_MIGRATION,
+  COVER_MIGRATION,
+  LGPD_DELETION_MIGRATION,
+];
 const PRIVILEGE_LETTER = {
   SELECT: "S",
   INSERT: "I",
@@ -163,15 +174,21 @@ const MATRIX = {
   email_delivery_queue: { anon: [], authenticated: [], service_role: ["ALL"] },
   // Contadores de rate limiting (G2/D9): só servidor; nenhum dado pessoal em claro.
   rate_limit_buckets: { anon: [], authenticated: [], service_role: ["ALL"] },
-  // Marcou Social — publicações e mídia (leitura pública só via RPC).
+  // Marcou Social — publicações e mídia (leitura pública só via RPC; escrita de
+  // social_post_media exclusivamente via pipeline de inspeção no service_role).
   social_posts: {
     anon: [],
     authenticated: ["SELECT", "INSERT", "UPDATE", "DELETE"],
     service_role: ["ALL"],
   },
+  social_media_objects: {
+    anon: [],
+    authenticated: [],
+    service_role: ["ALL"],
+  },
   social_post_media: {
     anon: [],
-    authenticated: ["SELECT", "INSERT", "UPDATE", "DELETE"],
+    authenticated: ["SELECT"],
     service_role: ["ALL"],
   },
   // Marcou Social — engajamento (#90): grafo e interações da própria conta;

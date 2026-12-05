@@ -207,6 +207,7 @@ const BACKEND_KINDS = new Set([
   "product",
   "news",
   "tip",
+  "service",
 ]);
 
 const BACKEND_ASPECTS = new Set(["portrait", "square", "landscape"]);
@@ -221,8 +222,10 @@ type BackendFeedItem = {
   authorSlug?: unknown;
   authorName?: unknown;
   authorAvatarPath?: unknown;
+  serviceId?: unknown;
   serviceName?: unknown;
   serviceDurationMinutes?: unknown;
+  servicePriceCents?: unknown;
   likeCount?: unknown;
   commentCount?: unknown;
   providerId?: unknown;
@@ -233,6 +236,24 @@ function isUuid(value: string): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
     value,
   );
+}
+
+/**
+ * Converte `providers.avatar_path` validado em URL pública (variante otimizada
+ * quando canônica), sem expor paths arbitrários fora do bucket `service-images`.
+ */
+function resolveSocialAvatarUrl(rawPath: unknown): string | null {
+  if (typeof rawPath !== "string" || !rawPath.trim()) return null;
+  const trimmed = rawPath.trim();
+  if (!/^providers\/[0-9a-f-]{36}\/avatar(?:\/optimized)?\/[0-9a-f-]{36}\.(?:jpg|png|webp)$/i.test(trimmed)) {
+    return null;
+  }
+  const baseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/+$/, "");
+  if (!baseUrl) return null;
+  const resolvedPath = trimmed.includes("/optimized/")
+    ? trimmed
+    : trimmed.replace(/\/([^/]+)$/, "/optimized/$1");
+  return `${baseUrl}/storage/v1/object/public/service-images/${resolvedPath}`;
 }
 
 /** Projeta item da RPC pública para o contrato da UI — sem storage_path. */
@@ -272,7 +293,11 @@ function mapBackendItem(raw: BackendFeedItem): SocialPost | null {
 
   const before = media.find((m) => m.role === "before");
   const after = media.find((m) => m.role === "after");
-  const singles = media.filter((m) => m.role === "single").map(({ role: _r, ...rest }) => rest);
+  const singles = media.filter((m) => m.role === "single").map((item) => {
+    const { role, ...rest } = item;
+    void role;
+    return rest;
+  });
 
   const beforeAfter =
     before && after
@@ -289,7 +314,7 @@ function mapBackendItem(raw: BackendFeedItem): SocialPost | null {
       slug: raw.authorSlug,
       displayName: raw.authorName,
       category: { slug: categorySlug, label: categorySlug },
-      avatarUrl: null,
+      avatarUrl: resolveSocialAvatarUrl(raw.authorAvatarPath),
       providerSlug: raw.authorSlug,
       providerId: typeof raw.providerId === "string" ? raw.providerId : null,
     },
@@ -300,12 +325,16 @@ function mapBackendItem(raw: BackendFeedItem): SocialPost | null {
     service:
       typeof raw.serviceName === "string" && raw.serviceName.length >= 2
         ? {
+            id: typeof raw.serviceId === "string" ? raw.serviceId : null,
             name: raw.serviceName,
             durationMinutes:
               typeof raw.serviceDurationMinutes === "number"
                 ? raw.serviceDurationMinutes
                 : null,
-            priceCents: null,
+            priceCents:
+              typeof raw.servicePriceCents === "number" && raw.servicePriceCents >= 0
+                ? raw.servicePriceCents
+                : null,
             bookableProviderSlug: raw.authorSlug,
           }
         : null,
@@ -540,7 +569,7 @@ export async function getSocialAuthor(slug: string): Promise<SocialAuthorResult>
           slug: authorRaw.slug,
           displayName: authorRaw.displayName,
           category: { slug: categorySlug, label: categorySlug },
-          avatarUrl: null,
+          avatarUrl: resolveSocialAvatarUrl(authorRaw.avatarPath),
           providerSlug: authorRaw.slug,
           providerId: typeof authorRaw.providerId === "string" ? authorRaw.providerId : null,
         },
@@ -579,4 +608,65 @@ export async function getSocialAuthor(slug: string): Promise<SocialAuthorResult>
 /** Caminho absoluto da mídia demo — usado pela rota que serve as imagens. */
 export function demoMediaPath(fileName: string): string {
   return path.join(process.cwd(), "fixtures", "social-demo", "media", fileName);
+}
+
+/** Public route resolver: only inspected media of published posts/providers. */
+export async function getPublicPostMediaUrl(
+  postId: string,
+  position: number,
+): Promise<string | null> {
+  if (
+    !backendDecision().enabled ||
+    !isSupabaseConfigured() ||
+    !isUuid(postId) ||
+    !Number.isInteger(position) ||
+    position < 0 ||
+    position > 3
+  ) {
+    return null;
+  }
+  try {
+    const { socialMediaAdmin } = await import("@/lib/social/media-admin");
+    const admin = socialMediaAdmin();
+    const { data, error } = await admin.rpc("resolve_social_post_media", {
+      p_post: postId,
+      p_position: position,
+    });
+    if (
+      error ||
+      typeof data !== "string" ||
+      !/^providers\/[0-9a-f-]{36}\/posts\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.webp$/.test(data)
+    ) {
+      return null;
+    }
+    return admin.storage.from("service-images").getPublicUrl(data).data.publicUrl;
+  } catch {
+    return null;
+  }
+}
+
+/** #91 creates drafts; this read gate never creates or publishes one implicitly. */
+export async function getPostMediaDraft(
+  postId: string,
+): Promise<"ready" | "unavailable" | "sign_in" | "not_found"> {
+  if (!backendDecision().enabled || !isSupabaseConfigured()) return "unavailable";
+  if (!isUuid(postId)) return "not_found";
+  try {
+    const { createClient } = await import("@/lib/supabase/server");
+    const client = await createClient();
+    const {
+      data: { user },
+      error: authError,
+    } = await client.auth.getUser();
+    if (authError || !user) return "sign_in";
+    const { data, error } = await client
+      .from("social_posts")
+      .select("id, status")
+      .eq("id", postId)
+      .maybeSingle();
+    if (error) return "unavailable";
+    return data?.status === "draft" ? "ready" : "not_found";
+  } catch {
+    return "unavailable";
+  }
 }

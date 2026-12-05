@@ -917,7 +917,7 @@ try {
       [providerA],
     )
   ).rows[0];
-  await ownerAClient.query(
+  await db.query(
     `insert into public.social_post_media (
        post_id, position, storage_path, role, aspect, alt_text
      ) values ($1, 0, $2, 'single', 'portrait', 'Corte finalizado em tom natural')`,
@@ -962,7 +962,7 @@ try {
       [providerA],
     )
   ).rows[0];
-  await ownerAClient.query(
+  await db.query(
     `insert into public.social_post_media (
        post_id, position, storage_path, role, aspect, alt_text
      ) values ($1, 0, $2, 'before', 'landscape', 'Estado anterior do serviço realizado')`,
@@ -970,7 +970,7 @@ try {
   );
   await expectError(
     "antes-e-depois incompleto é rejeitado",
-    () => ownerAClient.query(
+    () => db.query(
       `insert into public.social_post_media (
          post_id, position, storage_path, role, aspect, alt_text
        ) values ($1, 1, $2, 'single', 'landscape', 'Papel single quebra o par antes-depois')`,
@@ -978,7 +978,7 @@ try {
     ),
     "antes-e-depois exige exatamente 2",
   );
-  await ownerAClient.query(
+  await db.query(
     `insert into public.social_post_media (
        post_id, position, storage_path, role, aspect, alt_text
      ) values ($1, 1, $2, 'after', 'landscape', 'Resultado final após o serviço')`,

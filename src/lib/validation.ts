@@ -1,5 +1,9 @@
 import { z } from "zod";
 import { DateTime } from "luxon";
+import {
+  providerSlugErrorMessage,
+  validateProviderSlug,
+} from "@/domain/identity/slug";
 
 export const isoDate = z
   .string()
@@ -79,13 +83,17 @@ export const providerInputSchema = z.object({
   slug: z
     .string()
     .trim()
-    .toLowerCase()
-    .min(3)
-    .max(48)
-    .regex(
-      /^[a-z0-9]+([a-z0-9-]*[a-z0-9])?$/,
-      "Use minúsculas, números e hífens.",
-    ),
+    .transform((value, ctx) => {
+      const result = validateProviderSlug(value);
+      if (!result.ok) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: providerSlugErrorMessage(result.reason),
+        });
+        return z.NEVER;
+      }
+      return result.slug;
+    }),
   displayName: z.string().trim().min(1, "Informe o nome do negócio.").max(80),
   description: z.string().trim().max(180, "A frase deve ter até 180 caracteres.").optional().default(""),
   timezone: z

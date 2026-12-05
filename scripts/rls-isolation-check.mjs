@@ -58,6 +58,7 @@ const INTERNAL_ONLY_TABLES = [
   "feature_flag_overrides",
   "feature_flags",
   "rate_limit_buckets",
+  "social_media_objects",
 ].sort();
 
 /**
@@ -86,8 +87,11 @@ const AUTHENTICATED_EXECUTE_ALLOWLIST = [
   "add_social_comment",
   "booking_counterparty_phone",
   "create_booking",
+  "create_social_post",
   "create_social_report",
   "get_account_following",
+  "get_my_social_posts",
+  "get_my_social_provider",
   "get_my_social_reports",
   "get_pending_legal_documents",
   "get_preferred_mode",
@@ -101,6 +105,7 @@ const AUTHENTICATED_EXECUTE_ALLOWLIST = [
   "set_preferred_mode",
   "set_social_mute",
   "set_social_mute_for_provider",
+  "set_social_post_status",
   "social_accounts_blocked",
   "social_follow_allowed",
   "social_post_is_engageable",

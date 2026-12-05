@@ -31,6 +31,18 @@ export const RATE_LIMIT_POLICIES = {
   passwordRecovery: { bucket: "auth.recovery", limit: 5, windowSeconds: 900 },
   /** Criação de reservas: 10 por 10 min por cliente/IP. */
   bookingCreate: { bucket: "booking.create", limit: 10, windowSeconds: 600 },
+  /** Curtir/salvar/seguir/silenciar/bloquear: 60 toggles por minuto por conta/IP. */
+  socialToggle: { bucket: "social.toggle", limit: 60, windowSeconds: 60 },
+  /** Comentários e remoção própria: 15 por 5 min por conta/IP. */
+  socialComment: { bucket: "social.comment", limit: 15, windowSeconds: 300 },
+  /** Denúncias: 10 por 15 min por conta/IP (anti-spam na fila de moderação). */
+  socialReport: { bucket: "social.report", limit: 10, windowSeconds: 900 },
+  /** Criação/status de publicações e rascunhos: 12 por 15 min por conta/IP. */
+  socialPost: { bucket: "social.post", limit: 12, windowSeconds: 900 },
+  /** Upload/remoção de mídia social (OCR + sharp + Storage): 15 por 15 min por conta/IP. */
+  socialMedia: { bucket: "social.media", limit: 15, windowSeconds: 900 },
+  /** Encerramento de conta ou estabelecimento (LGPD): 3 tentativas por 15 min. */
+  accountDeletion: { bucket: "account.delete", limit: 3, windowSeconds: 900 },
 } as const satisfies Record<string, RateLimitPolicy>;
 
 export const RATE_LIMIT_BUCKET_PATTERN = /^[a-z][a-z0-9_.]{1,63}$/;

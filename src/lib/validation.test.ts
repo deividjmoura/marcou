@@ -102,14 +102,26 @@ describe("providerSettingsSchema", () => {
     }).success).toBe(true);
   });
 
-  it("rejeita slug inválido ao editar o negócio", () => {
+  it("rejeita slug reservado ao editar o negócio", () => {
     expect(providerSettingsSchema.safeParse({
-      slug: "Studio Novo",
+      slug: "admin",
       displayName: "Studio Ana",
       timezone: "America/Sao_Paulo",
       isPublished: true,
       bookingHoldMinutes: 30,
     }).success).toBe(false);
+  });
+
+  it("normaliza slug com espaços e diacríticos ao editar o negócio", () => {
+    const result = providerSettingsSchema.safeParse({
+      slug: "Salão Novo",
+      displayName: "Studio Ana",
+      timezone: "America/Sao_Paulo",
+      isPublished: true,
+      bookingHoldMinutes: 30,
+    });
+    expect(result.success).toBe(true);
+    if (result.success) expect(result.data.slug).toBe("salao-novo");
   });
 });
 

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import styles from "../../social.module.css";
-import { AuthorAvatar, socialPostHref } from "../../_components/atoms";
+import { AuthorAvatar, socialBookServiceHref, socialPostHref } from "../../_components/atoms";
 import { DemoBanner } from "../../_components/demo-banner";
 import { FollowButton, SafetyMenu } from "../../_components/engagement-actions";
 import { ShareButton } from "../../_components/interactions";
@@ -116,7 +116,7 @@ export default async function SocialAuthorPage({ params }: { params: Promise<{ s
         <div className={styles.cover} aria-hidden="true" />
         <div className={styles.profileBody}>
           <div className={styles.profileTop}>
-            <AuthorAvatar name={author.displayName} large />
+            <AuthorAvatar name={author.displayName} src={author.avatarUrl} large />
             <ShareButton
               title={`${author.displayName} no Marcou`}
               text={author.headline ?? undefined}
@@ -190,17 +190,15 @@ export default async function SocialAuthorPage({ params }: { params: Promise<{ s
               const price = formatPrice(service.priceCents);
               const duration = formatDuration(service.durationMinutes);
               const meta = [duration, price].filter(Boolean).join(" · ");
+              const bookHref = socialBookServiceHref(service);
               return (
-                <div className={styles.serviceRow} key={service.name}>
+                <div className={styles.serviceRow} key={service.id ?? service.name}>
                   <div className={styles.serviceRowCopy}>
                     <p className={styles.serviceRowName}>{service.name}</p>
                     {meta ? <p className={styles.serviceMeta}>{meta}</p> : null}
                   </div>
-                  {service.bookableProviderSlug ? (
-                    <Link
-                      className={`${styles.action} ${styles.actionPrimary}`}
-                      href={`/p/${service.bookableProviderSlug}`}
-                    >
+                  {bookHref ? (
+                    <Link className={`${styles.action} ${styles.actionPrimary}`} href={bookHref}>
                       Agendar
                     </Link>
                   ) : (
