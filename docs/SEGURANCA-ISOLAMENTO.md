@@ -24,7 +24,7 @@ Faltava cobrir o restante do schema com o mesmo rigor:
   executável por `anon`, tabela interna que ganhe política).
 
 `scripts/rls-isolation-check.mjs` (ligado a `npm run test:db`) faz isso em um
-cluster PostgreSQL embutido, com as **27 migrations** aplicadas na ordem natural
+cluster PostgreSQL embutido, com as **37 migrations** aplicadas na ordem natural
 e os default privileges do Supabase emulados antes da primeira migration.
 
 ## 2. Contratos declarados no harness
@@ -41,7 +41,7 @@ explícita para mudar:
 | Ator | Toda policy de escrita deriva o ator de `auth.uid()` (nunca de id vindo do cliente). |
 | Leitura anônima | Somente `providers`, `services`, `availability_rules`, `availability_exceptions`, `legal_documents`, `service_categories`, `service_category_versions`, `service_category_aliases`. |
 | `USING (true)` | Somente `legal_documents` (metadados públicos por desenho; não há texto canônico nem PII na tabela). |
-| Tabelas internas | `app_runtime_config`, `feature_flags`, `feature_flag_overrides`, `calendar_connections`, `calendar_sync_outbox`, `booking_calendar_events`, `email_delivery_queue`, `rate_limit_buckets` **não têm policy alguma** (nega tudo por padrão). |
+| Tabelas internas | `app_runtime_config`, `feature_flags`, `feature_flag_overrides`, `calendar_connections`, `calendar_sync_outbox`, `booking_calendar_events`, `email_delivery_queue`, `rate_limit_buckets`, `social_media_objects` **não têm policy alguma** (nega tudo por padrão). |
 | `SECURITY DEFINER` | Toda função fixa `search_path`. |
 | `EXECUTE` | `anon` só executa `get_provider_schedule`, `get_public_provider_discovery` e `is_public_feature_enabled`; `authenticated` só executa as RPCs da própria conta (lista em `AUTHENTICATED_EXECUTE_ALLOWLIST`). |
 | Storage | Nenhuma escrita para `anon`; toda escrita de `authenticated` valida o dono via `auth.uid()` e o caminho `providers/<provider>/…`. |

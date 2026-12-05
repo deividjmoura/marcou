@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import styles from "../../social.module.css";
-import { AuthorAvatar, KindBadge, socialProfileHref } from "../../_components/atoms";
+import { AuthorAvatar, KindBadge, socialBookServiceHref, socialProfileHref } from "../../_components/atoms";
 import { DemoBanner } from "../../_components/demo-banner";
 import { CommentSection, LikeSaveBar, SafetyMenu } from "../../_components/engagement-actions";
 import { LikeButton, ShareButton } from "../../_components/interactions";
@@ -100,7 +100,7 @@ export default async function SocialPostPage({ params }: { params: Promise<{ id:
 
         <div className={styles.detailBody}>
           <div className={styles.postHead} style={{ padding: 0 }}>
-            <AuthorAvatar name={post.author.displayName} />
+            <AuthorAvatar name={post.author.displayName} src={post.author.avatarUrl} />
             <div className={styles.postHeadCopy}>
               <Link className={styles.authorLink} href={socialProfileHref(post.author.slug)}>
                 {post.author.displayName}
@@ -136,16 +136,16 @@ export default async function SocialPostPage({ params }: { params: Promise<{ id:
                 <span className={styles.serviceName}>{service.name}</span>
                 {meta ? <span className={styles.serviceMeta}>{meta}</span> : null}
               </div>
-              {service.bookableProviderSlug ? (
-                <Link
-                  className={`${styles.action} ${styles.actionPrimary}`}
-                  href={`/p/${service.bookableProviderSlug}`}
-                >
-                  Agendar
-                </Link>
-              ) : (
-                <span className={styles.serviceMeta}>Agendamento disponível em breve</span>
-              )}
+              {(() => {
+                const bookHref = socialBookServiceHref(service);
+                return bookHref ? (
+                  <Link className={`${styles.action} ${styles.actionPrimary}`} href={bookHref}>
+                    Agendar
+                  </Link>
+                ) : (
+                  <span className={styles.serviceMeta}>Agendamento disponível em breve</span>
+                );
+              })()}
             </div>
           ) : null}
 

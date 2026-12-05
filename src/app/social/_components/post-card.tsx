@@ -2,7 +2,7 @@ import Link from "next/link";
 import styles from "../social.module.css";
 import { formatDuration, formatPrice, relativeTime } from "@/lib/social/format";
 import type { SocialPost } from "@/lib/social/types";
-import { AuthorHead, KindBadge, socialPostHref, socialProfileHref } from "./atoms";
+import { AuthorHead, KindBadge, socialBookServiceHref, socialPostHref, socialProfileHref } from "./atoms";
 import { LikeSaveBar } from "./engagement-actions";
 import { LikeButton, ShareButton } from "./interactions";
 import { PostVisual } from "./media";
@@ -33,7 +33,7 @@ export function SocialPostCard({
   const price = formatPrice(service?.priceCents);
   const duration = formatDuration(service?.durationMinutes);
   const serviceMeta = [duration, price].filter(Boolean).join(" · ");
-  const bookable = Boolean(service?.bookableProviderSlug);
+  const bookHref = service ? socialBookServiceHref(service) : null;
   const href = socialPostHref(post.id);
 
   return (
@@ -72,8 +72,8 @@ export function SocialPostCard({
               <span className={styles.serviceName}>{service.name}</span>
               {serviceMeta ? <span className={styles.serviceMeta}>{serviceMeta}</span> : null}
             </div>
-            {bookable ? (
-              <Link className={`${styles.action} ${styles.actionPrimary}`} href={`/p/${service.bookableProviderSlug}`}>
+            {bookHref ? (
+              <Link className={`${styles.action} ${styles.actionPrimary}`} href={bookHref}>
                 Agendar
               </Link>
             ) : null}

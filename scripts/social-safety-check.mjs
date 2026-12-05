@@ -271,10 +271,22 @@ try {
   );
 
   console.log("\n[enforcement do bloqueio no follow — par autor↔autor]");
-  // Bloqueio de enforcement entre dois prestadores: ownerB bloqueia ownerA.
+  // Estabelece follows bilaterais ANTES do bloqueio para provar remoção imediata.
   await rpc(user1Client, "toggle_social_block", [ownerB]); // desliga o do teste de guardas
+  const preFollowAB = single(await rpc(ownerAClient, "toggle_social_follow", [providerB]));
+  const preFollowBA = single(await rpc(ownerBClient, "toggle_social_follow", [providerA]));
+  check("follows bilaterais ativos antes do bloqueio", preFollowAB?.following === true && preFollowBA?.following === true);
+
   const enforcementBlock = single(await rpc(ownerBClient, "toggle_social_block", [ownerA]));
   check("bloqueio de enforcement ativo (ownerB bloqueia ownerA)", enforcementBlock?.blocked === true);
+
+  const bilateralFollowsRemaining = (await db.query(
+    `select count(*)::int as n from public.social_follows
+      where (follower_id = $1 and provider_id = $2)
+         or (follower_id = $3 and provider_id = $4)`,
+    [ownerA, providerB, ownerB, providerA],
+  )).rows[0].n;
+  check("bloquear desfaz follows existentes nas duas direções", bilateralFollowsRemaining === 0);
 
   const allowedAfterBlock = single(
     await ownerBClient.query(`select public.social_follow_allowed($1, $2) as out`, [ownerB, providerA]),
@@ -288,6 +300,61 @@ try {
     "toggle_social_follow rejeita par bloqueado",
     () => rpc(ownerAClient, "toggle_social_follow", [providerB]),
     "não disponível",
+  );
+  await expectError(
+    "INSERT direto em social_follows é negado por RLS RESTRICTIVE quando bloqueado",
+    () => ownerAClient.query(
+      `insert into public.social_follows (follower_id, provider_id) values ($1, $2)`,
+      [ownerA, providerB],
+    ),
+    "row-level security",
+  );
+
+  // Engajamento sobre posts (curtir, salvar, comentar, ler comentários) e listas
+  // também devem ser negados entre contas bloqueadas nas duas direções.
+  await expectError(
+    "toggle_social_reaction rejeita par bloqueado",
+    () => rpc(ownerAClient, "toggle_social_reaction", [postB, "like"]),
+    "não disponível",
+  );
+  await expectError(
+    "toggle_social_save rejeita par bloqueado",
+    () => rpc(ownerAClient, "toggle_social_save", [postB]),
+    "não disponível",
+  );
+  await expectError(
+    "add_social_comment rejeita par bloqueado",
+    () => rpc(ownerAClient, "add_social_comment", [postB, "Comentário bloqueado"]),
+    "não disponível",
+  );
+  await expectError(
+    "INSERT direto em social_reactions é negado por RLS RESTRICTIVE quando bloqueado",
+    () => ownerAClient.query(
+      `insert into public.social_reactions (post_id, user_id, kind) values ($1, $2, 'like')`,
+      [postB, ownerA],
+    ),
+    "row-level security",
+  );
+  const blockedCommentsView = single(
+    await rpc(ownerAClient, "get_public_social_comments", [postB]),
+  );
+  check(
+    "get_public_social_comments retorna página vazia quando bloqueado pelo autor do post",
+    Array.isArray(blockedCommentsView?.items) && blockedCommentsView.items.length === 0,
+  );
+  const blockedFollowersView = single(
+    await rpc(ownerAClient, "get_public_provider_followers", [providerB]),
+  );
+  check(
+    "get_public_provider_followers retorna página vazia para par bloqueado",
+    blockedFollowersView?.followerCount === 0 && blockedFollowersView?.items?.length === 0,
+  );
+  const blockedFollowState = single(
+    await rpc(ownerAClient, "get_social_follow_state", [providerB]),
+  );
+  check(
+    "get_social_follow_state oculta contagem e estado para par bloqueado",
+    blockedFollowState?.following === false && blockedFollowState?.followerCount === 0,
   );
 
   console.log("\n[feed com espectador: bloqueio e mute]");

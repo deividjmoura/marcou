@@ -20,6 +20,8 @@
 | Documento | Objetivo |
 | --- | --- |
 | [`../AGENTS.md`](../AGENTS.md) | Regras para agentes: escopo, releases com autorização, changelog. |
+| [`AMBIENTES-SUPABASE.md`](AMBIENTES-SUPABASE.md) | **Obrigatório:** identificação de ambientes Supabase (`peornypgltuueubmsucm` = produção; staging não confirmado) e travas anti-escrita. |
+| [`AUDITORIA-PRODUCAO-RECONCILIACAO-2026-12-04.md`](AUDITORIA-PRODUCAO-RECONCILIACAO-2026-12-04.md) | Diagnóstico read-only de produção (5 migrations aplicadas no histórico remoto, drift em `create_booking` e pré-requisitos de reconciliação). |
 | [`PADRAO-DE-ESCOPO.md`](PADRAO-DE-ESCOPO.md) | Definition of Ready/Done, guardrails de segurança e priorização. |
 | [`ESCOPO-E-ARQUITETURA.md`](ESCOPO-E-ARQUITETURA.md) | Escopo do produto e arquitetura de referência. |
 | [`PLATFORM.md`](PLATFORM.md) | CI, ambientes, variáveis, deploy e limites do que está provisionado. |

@@ -5,7 +5,7 @@ import { logoutAction } from "../(auth)/actions";
 import { NotificationPreferencesForm } from "@/components/notification-preferences-form";
 import type { ResolvedNotificationPreference } from "@/domain/notifications/preferences";
 
-import { useActionState, useEffect, useState, type ReactNode } from "react";
+import { useActionState, useEffect, useRef, useState, useTransition, type FormEvent, type ReactNode } from "react";
 import {
   deleteExceptionAction,
   deleteRuleAction,
@@ -13,6 +13,7 @@ import {
   saveExceptionAction,
   saveProviderAction,
   saveProviderAvatarAction,
+  saveProviderCoverAction,
   saveRuleAction,
   saveServiceAction,
   saveServiceAreaAction,
@@ -20,6 +21,7 @@ import {
   toggleServiceAction,
   type PainelActionState,
 } from "./actions";
+import { serviceFormTarget, shouldCloseServiceModal } from "./service-form-state";
 import type {
   AvailabilityExceptionRow,
   AvailabilityRuleRow,
@@ -176,6 +178,76 @@ function ProviderAvatarForm({ provider }: { provider: Provider }) {
   );
 }
 
+function ProviderCoverForm({ provider }: { provider: Provider }) {
+  const [state, action, pending] = useActionState(saveProviderCoverAction, {});
+  const [file, setFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (preview) URL.revokeObjectURL(preview);
+    };
+  }, [preview]);
+
+  return (
+    <form action={action} className="card form-stack provider-cover-form">
+      <h2>Capa do negócio</h2>
+      {preview || provider.cover_url ? (
+        // eslint-disable-next-line @next/next/no-img-element -- preview local ou variante otimizada do Storage
+        <img
+          className="provider-cover-preview"
+          src={preview ?? provider.cover_url ?? ""}
+          alt={`Capa de ${provider.display_name}`}
+        />
+      ) : (
+        <div className="provider-cover-placeholder" aria-hidden="true" />
+      )}
+      <p className="muted small">
+        A capa aparece no topo da página pública do seu negócio. Use uma imagem
+        sua ou autorizada por você.
+      </p>
+      <label className="field">
+        <span>Escolher capa</span>
+        <input
+          type="file"
+          name="cover"
+          accept="image/jpeg,image/png,image/webp"
+          onChange={(event) => {
+            const nextFile = event.currentTarget.files?.[0] ?? null;
+            setFile(nextFile);
+            setPreview(nextFile ? URL.createObjectURL(nextFile) : null);
+          }}
+        />
+        <span className="muted small">
+          JPEG, PNG ou WebP · até 5 MB · validação repetida no servidor.
+        </span>
+      </label>
+      <Alert state={state} />
+      <div className="item-actions">
+        <button type="submit" className="btn" disabled={pending || !file}>
+          {pending ? "Salvando capa..." : "Salvar capa"}
+        </button>
+        {provider.cover_path ? (
+          <button
+            type="submit"
+            name="intent"
+            value="remove"
+            className="btn btn-ghost"
+            disabled={pending}
+            onClick={() => {
+              setFile(null);
+              setPreview(null);
+            }}
+            formNoValidate
+          >
+            {pending ? "Aguarde..." : "Remover capa"}
+          </button>
+        ) : null}
+      </div>
+    </form>
+  );
+}
+
 export function ProviderForm({ provider }: { provider: Provider | null }) {
   const [state, action, pending] = useActionState(saveProviderAction, {});
 
@@ -262,6 +334,26 @@ export function ProviderForm({ provider }: { provider: Provider | null }) {
       </button>
     </form>
     {provider ? <ProviderAvatarForm provider={provider} /> : null}
+    {provider ? <ProviderCoverForm provider={provider} /> : null}
+    {provider ? (
+      <section className="card form-stack">
+        <div>
+          <span className="eyebrow">PRIVACIDADE E ENCERRAMENTO</span>
+          <h3>Encerrar estabelecimento ou conta</h3>
+          <p className="muted small">
+            Para encerrar definitivamente este estabelecimento (cancelando
+            agendamentos futuros e removendo mídias) ou excluir sua conta
+            pessoal nos termos da LGPD, acesse a área de privacidade da sua
+            conta.
+          </p>
+        </div>
+        <div>
+          <Link className="btn btn-ghost" href="/minha-conta#privacy-danger-zone-title">
+            Gerenciar encerramento em Minha conta
+          </Link>
+        </div>
+      </section>
+    ) : null}
     </>
   );
 }
@@ -277,10 +369,54 @@ export function ServicesManager({
   discoveryEnabled: boolean;
   hasServiceAreas: boolean;
 }) {
-  const [state, action, pending] = useActionState(saveServiceAction, {});
+  const [state, setState] = useState<PainelActionState>({});
   const [editing, setEditing] = useState<Service | null>(null);
   const [open, setOpen] = useState(false);
+  const [pending, startTransition] = useTransition();
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const openerRef = useRef<HTMLButtonElement>(null);
   const categoryLabels = serviceCategoryLabels(categories);
+  const formTarget = serviceFormTarget(editing?.id ?? null, state.savedServiceId ?? null);
+  const isEditing = formTarget.intent === "update";
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+
+    if (open && !dialog.open) {
+      dialog.showModal();
+      dialog.querySelector<HTMLInputElement>('input[name="name"]')?.focus();
+    } else if (!open && dialog.open) {
+      dialog.close();
+      openerRef.current?.focus();
+    }
+  }, [open]);
+
+  function closeModal() {
+    if (pending) return;
+    setOpen(false);
+    setEditing(null);
+    setState({});
+  }
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending) return;
+
+    const formData = new FormData(event.currentTarget);
+    startTransition(async () => {
+      try {
+        const result = await saveServiceAction({}, formData);
+        setState(result);
+        if (shouldCloseServiceModal(result)) {
+          setOpen(false);
+          setEditing(null);
+        }
+      } catch {
+        setState({ error: "Não foi possível salvar o serviço. Tente novamente." });
+      }
+    });
+  }
 
   return (
     <section className="card">
@@ -289,12 +425,16 @@ export function ServicesManager({
         <button
           type="button"
           className="btn btn-ghost"
-          onClick={() => {
+          aria-haspopup="dialog"
+          aria-controls="service-modal"
+          onClick={(event) => {
+            openerRef.current = event.currentTarget;
             setEditing(null);
-            setOpen((value) => !value);
+            setState({});
+            setOpen(true);
           }}
         >
-          {open && !editing ? "Fechar" : "Novo serviço"}
+          Novo serviço
         </button>
       </div>
 
@@ -333,8 +473,12 @@ export function ServicesManager({
                 <button
                   type="button"
                   className="btn btn-small"
-                  onClick={() => {
+                  aria-haspopup="dialog"
+                  aria-controls="service-modal"
+                  onClick={(event) => {
+                    openerRef.current = event.currentTarget;
                     setEditing(service);
+                    setState({});
                     setOpen(true);
                   }}
                 >
@@ -347,182 +491,248 @@ export function ServicesManager({
         </ul>
       )}
 
-      {open ? (
-        <form
-          key={editing?.id ?? "new"}
-          action={action}
-          className="form-stack nested-form"
-        >
-          <h3>{editing ? "Editar serviço" : "Novo serviço"}</h3>
-          <Alert state={state} />
+      <dialog
+        ref={dialogRef}
+        id="service-modal"
+        className="service-modal"
+        aria-labelledby="service-modal-title"
+        onCancel={(event) => {
+          event.preventDefault();
+          closeModal();
+        }}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) closeModal();
+        }}
+        onClose={() => {
+          if (open) {
+            setOpen(false);
+            setEditing(null);
+          }
+        }}
+      >
+        {open ? (
+          <div className="service-modal-shell">
+            <header className="service-modal-header">
+              <div>
+                <span className="eyebrow">{isEditing ? "EDITANDO SERVIÇO" : "NOVO SERVIÇO"}</span>
+                <h3 id="service-modal-title">
+                  {isEditing ? "Editar serviço" : "Novo serviço"}
+                </h3>
+              </div>
+              <button
+                type="button"
+                className="btn btn-ghost btn-small"
+                aria-label="Fechar modal de serviço"
+                disabled={pending}
+                onClick={closeModal}
+              >
+                Fechar
+              </button>
+            </header>
 
-          <input type="hidden" name="intent" value={editing ? "update" : "create"} />
-          {editing ? <input type="hidden" name="serviceId" value={editing.id} /> : null}
+            <div className="service-modal-body">
+              <form
+                id="service-form"
+                noValidate
+                onSubmit={handleSubmit}
+                className="form-stack service-modal-form"
+              >
+                <Alert state={state} />
 
-          {editing?.image_url ? (
-            <img className="service-image-preview" src={editing.image_url} alt={`${editing.name} — imagem atual do serviço`} />
-          ) : null}
-          <label className="field">
-            <span>Imagem do serviço (JPEG, PNG ou WebP · até 5 MB)</span>
-            <input type="file" name="image" accept="image/jpeg,image/png,image/webp" />
-            <span className="muted small">A imagem é opcional. Arquivos são validados novamente no servidor.</span>
-          </label>
-          {editing?.image_path ? (
-            <label className="checkbox">
-              <input type="checkbox" name="removeImage" value="true" />
-              <span>Remover imagem atual</span>
-            </label>
-          ) : null}
-          <label className="field">
-            <span>Nome</span>
-            <input
-              type="text"
-              name="name"
-              required
-              maxLength={120}
-              defaultValue={editing?.name ?? ""}
-            />
-          </label>
-          <label className="field">
-            <span>Descrição</span>
-            <textarea
-              name="description"
-              maxLength={500}
-              rows={2}
-              defaultValue={editing?.description ?? ""}
-            />
-          </label>
+                <input type="hidden" name="intent" value={formTarget.intent} />
+                {formTarget.serviceId ? (
+                  <input type="hidden" name="serviceId" value={formTarget.serviceId} />
+                ) : null}
 
-          {discoveryEnabled ? (
-            <>
-              <label className="field">
-                <span>Categoria</span>
-                <select
-                  name="categoryId"
-                  required
-                  defaultValue={
-                    editing?.category_id ?? DEFAULT_SERVICE_CATEGORY_ID
-                  }
-                >
-                  {editing && !categoryLabels.has(editing.category_id) ? (
-                    <option value={editing.category_id}>
-                      Categoria anterior (fora do catálogo atual)
-                    </option>
-                  ) : null}
-                  {categories.map((category) => (
-                    <option key={category.id} value={category.id}>
-                      {categoryLabels.get(category.id) ?? category.name}
-                    </option>
-                  ))}
-                </select>
-                <span className="muted small">
-                  A categoria é moderada e permanece estável nas reservas já criadas.
-                </span>
-              </label>
-
-              <fieldset className="field discovery-modes">
-                <legend>Modalidades de atendimento</legend>
-                <div className="checkbox-grid">
-                  {DELIVERY_MODES.map((mode) => {
-                    const customerLocationUnavailable =
-                      mode === "customer_location" &&
-                      !hasServiceAreas &&
-                      !editing?.delivery_modes.includes("customer_location");
-                    return (
-                      <label className="checkbox" key={mode}>
-                        <input
-                          type="checkbox"
-                          name="deliveryModes"
-                          value={mode}
-                          defaultChecked={
-                            editing
-                              ? editing.delivery_modes.includes(mode)
-                              : mode === "provider_location"
-                          }
-                          disabled={customerLocationUnavailable}
-                        />
-                        <span>{DELIVERY_MODE_LABELS[mode]}</span>
-                      </label>
-                    );
-                  })}
-                </div>
-                {!hasServiceAreas ? (
+                {editing?.image_url ? (
+                  <img
+                    className="service-image-preview"
+                    src={editing.image_url}
+                    alt={`${editing.name} — imagem atual do serviço`}
+                  />
+                ) : null}
+                <label className="field">
+                  <span>
+                    {isEditing
+                      ? "Imagem do serviço (opcional — JPEG, PNG ou WebP · até 5 MB)"
+                      : "Imagem do serviço (obrigatória — JPEG, PNG ou WebP · até 5 MB)"}
+                  </span>
+                  <input
+                    type="file"
+                    name="image"
+                    accept="image/jpeg,image/png,image/webp"
+                    required={!isEditing}
+                  />
                   <span className="muted small">
-                    Cadastre uma área em Atendimento para habilitar o local do cliente.
+                    {isEditing
+                      ? "Substitua a imagem atual. Arquivos são validados novamente no servidor."
+                      : "Novos serviços exigem uma imagem, validada no servidor (#52/#84)."}
+                  </span>
+                </label>
+                {editing?.image_path ? (
+                  <label className="checkbox">
+                    <input
+                      type="checkbox"
+                      name="removeImage"
+                      value="true"
+                      disabled={Boolean(editing.requires_image)}
+                    />
+                    <span>Remover imagem atual</span>
+                  </label>
+                ) : null}
+                {editing?.requires_image ? (
+                  <span className="muted small">
+                    A imagem não pode ser removida: novos serviços exigem imagem.
                   </span>
                 ) : null}
-              </fieldset>
-            </>
-          ) : null}
+                <label className="field">
+                  <span>Nome</span>
+                  <input
+                    type="text"
+                    name="name"
+                    required
+                    maxLength={120}
+                    defaultValue={editing?.name ?? ""}
+                  />
+                </label>
+                <label className="field">
+                  <span>Descrição</span>
+                  <textarea
+                    name="description"
+                    maxLength={500}
+                    rows={2}
+                    defaultValue={editing?.description ?? ""}
+                  />
+                </label>
 
-          <div className="field-grid">
-            <label className="field">
-              <span>Duração (min)</span>
-              <input
-                type="number"
-                name="durationMinutes"
-                min={5}
-                max={1440}
-                required
-                defaultValue={editing?.duration_minutes ?? 60}
-              />
-            </label>
-            <label className="field">
-              <span>Intervalo (min)</span>
-              <input
-                type="number"
-                name="bufferMinutes"
-                min={0}
-                max={480}
-                required
-                defaultValue={editing?.buffer_minutes ?? 0}
-              />
-            </label>
-            <label className="field">
-              <span>Preço (R$)</span>
-              <input
-                type="text"
-                inputMode="decimal"
-                name="price"
-                required
-                defaultValue={
-                  editing ? (editing.price_cents / 100).toFixed(2) : ""
-                }
-              />
-            </label>
-            <label className="field">
-              <span>Sinal (R$)</span>
-              <input
-                type="text"
-                inputMode="decimal"
-                name="deposit"
-                placeholder="Vazio = sem sinal"
-                defaultValue={
-                  editing ? (editing.deposit_cents / 100).toFixed(2) : "0.00"
-                }
-              />
-            </label>
-          </div>
+                {discoveryEnabled ? (
+                  <>
+                    <label className="field">
+                      <span>Categoria</span>
+                      <select
+                        name="categoryId"
+                        required
+                        defaultValue={editing?.category_id ?? DEFAULT_SERVICE_CATEGORY_ID}
+                      >
+                        {editing && !categoryLabels.has(editing.category_id) ? (
+                          <option value={editing.category_id}>
+                            Categoria anterior (fora do catálogo atual)
+                          </option>
+                        ) : null}
+                        {categories.map((category) => (
+                          <option key={category.id} value={category.id}>
+                            {categoryLabels.get(category.id) ?? category.name}
+                          </option>
+                        ))}
+                      </select>
+                      <span className="muted small">
+                        A categoria é moderada e permanece estável nas reservas já criadas.
+                      </span>
+                    </label>
 
-          <div>
-            <button type="submit" className="btn" disabled={pending}>
-              {pending ? "Salvando..." : editing ? "Salvar serviço" : "Adicionar serviço"}
-            </button>
-            {editing ? (
+                    <fieldset className="field discovery-modes">
+                      <legend>Modalidades de atendimento</legend>
+                      <div className="checkbox-grid">
+                        {DELIVERY_MODES.map((mode) => {
+                          const customerLocationUnavailable =
+                            mode === "customer_location" &&
+                            !hasServiceAreas &&
+                            !editing?.delivery_modes.includes("customer_location");
+                          return (
+                            <label className="checkbox" key={mode}>
+                              <input
+                                type="checkbox"
+                                name="deliveryModes"
+                                value={mode}
+                                defaultChecked={
+                                  editing
+                                    ? editing.delivery_modes.includes(mode)
+                                    : mode === "provider_location"
+                                }
+                                disabled={customerLocationUnavailable}
+                              />
+                              <span>{DELIVERY_MODE_LABELS[mode]}</span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                      {!hasServiceAreas ? (
+                        <span className="muted small">
+                          Cadastre uma área em Atendimento para habilitar o local do cliente.
+                        </span>
+                      ) : null}
+                    </fieldset>
+                  </>
+                ) : null}
+
+                <div className="field-grid">
+                  <label className="field">
+                    <span>Duração (min)</span>
+                    <input
+                      type="number"
+                      name="durationMinutes"
+                      min={5}
+                      max={1440}
+                      required
+                      defaultValue={editing?.duration_minutes ?? 60}
+                    />
+                  </label>
+                  <label className="field">
+                    <span>Intervalo (min)</span>
+                    <input
+                      type="number"
+                      name="bufferMinutes"
+                      min={0}
+                      max={480}
+                      required
+                      defaultValue={editing?.buffer_minutes ?? 0}
+                    />
+                  </label>
+                  <label className="field">
+                    <span>Preço (R$)</span>
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      name="price"
+                      required
+                      defaultValue={editing ? (editing.price_cents / 100).toFixed(2) : ""}
+                    />
+                  </label>
+                  <label className="field">
+                    <span>Sinal (R$)</span>
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      name="deposit"
+                      placeholder="Vazio = sem sinal"
+                      defaultValue={editing ? (editing.deposit_cents / 100).toFixed(2) : "0.00"}
+                    />
+                  </label>
+                </div>
+              </form>
+            </div>
+
+            <footer className="service-modal-footer">
               <button
                 type="button"
                 className="btn btn-ghost"
-                onClick={() => {
-                  setEditing(null);
-                  setOpen(false);
-                }}
+                disabled={pending}
+                onClick={closeModal}
               >
                 Cancelar
               </button>
-            ) : null}
+              <button
+                type="submit"
+                form="service-form"
+                className="btn"
+                disabled={pending}
+              >
+                {pending ? "Salvando..." : isEditing ? "Salvar serviço" : "Adicionar serviço"}
+              </button>
+            </footer>
           </div>
-        </form>
-      ) : null}
+        ) : null}
+      </dialog>
     </section>
   );
 }
@@ -535,10 +745,16 @@ export function AvailabilityManager({
   exceptions: AvailabilityExceptionRow[];
 }) {
   const [ruleState, ruleAction, rulePending] = useActionState(saveRuleAction, {});
+  const [ruleDeleteState, ruleDeleteFormAction, ruleDeletePending] = useActionState(
+    deleteRuleAction,
+    {},
+  );
   const [exceptionState, exceptionAction, exceptionPending] = useActionState(
     saveExceptionAction,
     {},
   );
+  const [exceptionDeleteState, exceptionDeleteFormAction, exceptionDeletePending] =
+    useActionState(deleteExceptionAction, {});
   const [editingRule, setEditingRule] = useState<AvailabilityRuleRow | null>(null);
 
 
@@ -554,6 +770,7 @@ export function AvailabilityManager({
           </button>
         ) : null}
       </div>
+      <Alert state={ruleDeleteState} />
       {rules.length === 0 ? (
         <p className="muted">Nenhum período configurado.</p>
       ) : (
@@ -573,9 +790,13 @@ export function AvailabilityManager({
                 <button type="button" className="btn btn-small" onClick={() => setEditingRule(rule)}>
                   Editar
                 </button>
-                <form action={deleteRuleAction}>
+                <form action={ruleDeleteFormAction}>
                   <input type="hidden" name="ruleId" value={rule.id} />
-                  <button type="submit" className="btn btn-small btn-ghost">
+                  <button
+                    type="submit"
+                    className="btn btn-small btn-ghost"
+                    disabled={ruleDeletePending}
+                  >
                     Remover
                   </button>
                 </form>
@@ -631,6 +852,7 @@ export function AvailabilityManager({
       </form>
 
       <h3>Exceções e bloqueios</h3>
+      <Alert state={exceptionDeleteState} />
       {exceptions.length === 0 ? (
         <p className="muted">Nenhuma exceção.</p>
       ) : (
@@ -649,9 +871,13 @@ export function AvailabilityManager({
                   {exception.note ? ` · ${exception.note}` : ""}
                 </span>
               </div>
-              <form action={deleteExceptionAction}>
+              <form action={exceptionDeleteFormAction}>
                 <input type="hidden" name="exceptionId" value={exception.id} />
-                <button type="submit" className="btn btn-small btn-ghost">
+                <button
+                  type="submit"
+                  className="btn btn-small btn-ghost"
+                  disabled={exceptionDeletePending}
+                >
                   Remover
                 </button>
               </form>

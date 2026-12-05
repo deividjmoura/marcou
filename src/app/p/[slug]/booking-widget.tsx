@@ -63,7 +63,9 @@ export function BookingWidget({
   const firstWeek = useMemo(() => startOfWeek(today), [today]);
 
   const [selectedIds, setSelectedIds] = useState<string[]>(() => {
-    if (initialServiceId) return [initialServiceId];
+    if (initialServiceId && services.some((service) => service.id === initialServiceId)) {
+      return [initialServiceId];
+    }
     return services[0]?.id ? [services[0].id] : [];
   });
   const [date, setDate] = useState(initialDate ?? today);

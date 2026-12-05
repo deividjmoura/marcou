@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { safeNextPath } from "@/lib/identity";
 import { timeStringToMinutes } from "@/lib/time";
+import { optimizedMediaUrl } from "./media-variants";
 import {
   generateSlots,
   localToUtc,
@@ -33,6 +34,8 @@ export interface Provider {
   updated_at: string;
   avatar_path?: string | null;
   avatar_url?: string | null;
+  cover_path?: string | null;
+  cover_url?: string | null;
 }
 
 export interface Service {
@@ -46,6 +49,8 @@ export interface Service {
   description: string | null;
   image_path?: string | null;
   image_url?: string | null;
+  /** true para serviços criados após a imagem obrigatória (#52/#84). */
+  requires_image?: boolean;
   duration_minutes: number;
   price_cents: number;
   deposit_cents: number;
@@ -80,15 +85,16 @@ export interface AvailabilityExceptionRow {
 
 export interface Booking {
   id: string;
-  provider_id: string;
-  customer_id: string;
-  service_id: string;
+  provider_id: string | null;
+  customer_id: string | null;
+  service_id: string | null;
   starts_at: string;
   ends_at: string;
   occupied_until: string;
   timezone: string;
   customer_name: string;
   customer_phone: string;
+  provider_name_snapshot?: string | null;
   service_name_snapshot: string;
   duration_minutes_snapshot: number;
   price_cents_snapshot: number;
@@ -140,7 +146,7 @@ function toOperationError(error: {
   const translated = ERROR_MESSAGES[message];
   return new BookingOperationError(
     error.code ?? "unknown",
-    translated ?? message ?? "Não foi possível concluir a operação.",
+    translated ?? "Não foi possível concluir a operação.",
   );
 }
 
@@ -170,7 +176,14 @@ function withProviderAvatarUrl(
   return {
     ...provider,
     avatar_url: provider.avatar_path
-      ? supabase.storage.from("service-images").getPublicUrl(provider.avatar_path).data.publicUrl
+      ? supabase.storage
+          .from("service-images")
+          .getPublicUrl(optimizedMediaUrl(provider.avatar_path)).data.publicUrl
+      : null,
+    cover_url: provider.cover_path
+      ? supabase.storage
+          .from("service-images")
+          .getPublicUrl(optimizedMediaUrl(provider.cover_path)).data.publicUrl
       : null,
   };
 }
@@ -224,7 +237,9 @@ export async function listActiveServices(providerId: string): Promise<Service[]>
   return (data ?? []).map((service) => ({
     ...service,
     image_url: service.image_path
-      ? supabase.storage.from("service-images").getPublicUrl(service.image_path).data.publicUrl
+      ? supabase.storage
+          .from("service-images")
+          .getPublicUrl(optimizedMediaUrl(service.image_path)).data.publicUrl
       : null,
   })) as Service[];
 }
@@ -444,54 +459,105 @@ export async function transitionBooking(params: {
   return booking;
 }
 
+export const PANEL_BOOKINGS_LIMIT = 200;
+export const CUSTOMER_BOOKINGS_PAGE_SIZE = 50;
+
 export interface ProviderBookingsResult {
   bookings: Booking[];
   /** `true` quando a consulta falhou; distingue falha de agenda vazia. */
   failed: boolean;
+  /** `true` quando há mais registros além do teto carregado (`PANEL_BOOKINGS_LIMIT`). */
+  hasMore?: boolean;
 }
 
 export async function listProviderBookingsForPanel(
   providerId: string,
+  options: { limit?: number } = {},
 ): Promise<ProviderBookingsResult> {
+  const limit = Math.max(1, Math.min(options.limit ?? PANEL_BOOKINGS_LIMIT, 500));
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("bookings")
     .select("*")
     .eq("provider_id", providerId)
-    .order("starts_at", { ascending: false });
+    .order("starts_at", { ascending: false })
+    .limit(limit + 1);
 
-  if (error) return { bookings: [], failed: true };
-  return { bookings: (data ?? []) as Booking[], failed: false };
+  if (error) return { bookings: [], failed: true, hasMore: false };
+  const rows = (data ?? []) as Booking[];
+  const hasMore = rows.length > limit;
+  return {
+    bookings: hasMore ? rows.slice(0, limit) : rows,
+    failed: false,
+    hasMore,
+  };
 }
 
-/** Compatibilidade: devolve apenas a lista, sem sinalizar falha de consulta. */
+/** Compatibilidade: devolve apenas a lista limitada, sem sinalizar falha de consulta. */
 export async function listProviderBookings(
   providerId: string,
+  options: { limit?: number } = {},
 ): Promise<Booking[]> {
+  const limit = Math.max(1, Math.min(options.limit ?? PANEL_BOOKINGS_LIMIT, 500));
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("bookings")
     .select("*")
     .eq("provider_id", providerId)
-    .order("starts_at", { ascending: false });
+    .order("starts_at", { ascending: false })
+    .limit(limit);
 
   if (error) return [];
   return (data ?? []) as Booking[];
 }
 
-export async function listCustomerBookings(): Promise<Booking[]> {
+export interface CustomerBookingsResult {
+  bookings: Booking[];
+  /** `true` quando a consulta falhou; distingue erro de estado vazio. */
+  failed: boolean;
+  page: number;
+  hasMore: boolean;
+}
+
+export async function listCustomerBookingsForAccount(
+  options: { page?: number; pageSize?: number } = {},
+): Promise<CustomerBookingsResult> {
+  const page = Math.max(1, Math.floor(options.page ?? 1));
+  const pageSize = Math.max(
+    1,
+    Math.min(Math.floor(options.pageSize ?? CUSTOMER_BOOKINGS_PAGE_SIZE), 100),
+  );
   const user = await getCurrentUser();
-  if (!user) return [];
+  if (!user) return { bookings: [], failed: false, page, hasMore: false };
+
+  const from = (page - 1) * pageSize;
+  const to = from + pageSize; // busca pageSize + 1 linhas para saber se há próxima página
 
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("bookings")
     .select("*")
     .eq("customer_id", user.id)
-    .order("starts_at", { ascending: false });
+    .order("starts_at", { ascending: false })
+    .range(from, to);
 
-  if (error) return [];
-  return (data ?? []) as Booking[];
+  if (error) return { bookings: [], failed: true, page, hasMore: false };
+  const rows = (data ?? []) as Booking[];
+  const hasMore = rows.length > pageSize;
+  return {
+    bookings: hasMore ? rows.slice(0, pageSize) : rows,
+    failed: false,
+    page,
+    hasMore,
+  };
+}
+
+export async function listCustomerBookings(): Promise<Booking[]> {
+  const result = await listCustomerBookingsForAccount({
+    page: 1,
+    pageSize: CUSTOMER_BOOKINGS_PAGE_SIZE,
+  });
+  return result.bookings;
 }
 
 

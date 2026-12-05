@@ -38,7 +38,7 @@ function discoveryError(error: DatabaseError | null): Error {
     }
     return new Error("Já existe um registro equivalente.");
   }
-  return new Error(error?.message ?? "Não foi possível concluir a operação.");
+  return new Error("Não foi possível concluir a operação.");
 }
 
 export async function listServiceCategories(): Promise<ServiceCategory[]> {

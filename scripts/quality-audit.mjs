@@ -44,6 +44,7 @@ const IGNORED_SUFFIXES = [".md", ".example", ".lock", ".sql"];
 const SERVICE_ROLE_EXCEPTIONS = {
   "src/app/api/cron/route.ts": ["if (!supabaseUrl || !serviceRoleKey)"],
   "src/server/rate-limit.ts": ["if (!url || !key) return null;"],
+  "src/server/account-deletion.ts": ["if (!url || !key) return null;"],
 };
 function isValidServiceRoleException(file, source) {
   const required = SERVICE_ROLE_EXCEPTIONS[file];

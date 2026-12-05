@@ -16,6 +16,8 @@ import {
 import { formatDuration, formatPrice } from "@/lib/social/format";
 import { SOCIAL_KIND_LIST, socialKindMeta } from "@/lib/social/kinds";
 import type { SocialPostKind } from "@/lib/social/types";
+import { createPostAction, setPostStatusAction } from "../actions";
+import { savePostMediaAction } from "./actions";
 
 export interface ComposerServiceOption {
   id: string;
@@ -27,6 +29,10 @@ export interface ComposerServiceOption {
 interface ComposerProps {
   services: ComposerServiceOption[];
   authorName: string;
+  /** Backend real + conta autenticada com perfil profissional. */
+  realMode?: boolean;
+  /** Slug do perfil para o link de confirmação no modo real. */
+  profileSlug?: string | null;
 }
 
 function aspectFromSize(width: number, height: number): ComposerMediaDraft["aspect"] {
@@ -39,12 +45,25 @@ function aspectFromSize(width: number, height: number): ComposerMediaDraft["aspe
 const KIND_HINT: Partial<Record<SocialPostKind, string>> = {
   before_after: "Duas imagens, mesmo enquadramento.",
   product: "Sem preço estampado na foto.",
+  service: "Exige um serviço ativo cadastrado no painel.",
 };
 
-export function Composer({ services, authorName }: ComposerProps) {
-  const [draft, setDraft] = useState<ComposerDraft>({ ...EMPTY_COMPOSER_DRAFT });
+export function Composer({
+  services,
+  authorName,
+  realMode = false,
+  profileSlug = null,
+}: ComposerProps) {
+  const [draft, setDraft] = useState<ComposerDraft>(() => ({
+    ...EMPTY_COMPOSER_DRAFT,
+    kind: realMode ? "tip" : EMPTY_COMPOSER_DRAFT.kind,
+  }));
   const [touched, setTouched] = useState(false);
-  const [phase, setPhase] = useState<"editing" | "publishing" | "published">("editing");
+  const [phase, setPhase] = useState<"editing" | "publishing" | "published" | "draft_saved">(
+    "editing",
+  );
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [savedPostId, setSavedPostId] = useState<string | null>(null);
   const captionId = useId();
   const altIdPrefix = useId();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -115,10 +134,13 @@ export function Composer({ services, authorName }: ComposerProps) {
         probe.onerror = () => resolve("square");
         probe.src = url;
       });
-      next.push({ url, alt: "", aspect });
+      next.push({ url, alt: "", aspect, file });
     }
 
-    setDraft((current) => ({ ...current, media: [...current.media, ...next].slice(0, MAX_MEDIA_ITEMS) }));
+    setDraft((current) => ({
+      ...current,
+      media: [...current.media, ...next].slice(0, MAX_MEDIA_ITEMS),
+    }));
     if (fileInputRef.current) fileInputRef.current.value = "";
   }
 
@@ -127,12 +149,17 @@ export function Composer({ services, authorName }: ComposerProps) {
       if (item.url?.startsWith("blob:")) URL.revokeObjectURL(item.url);
     }
     objectUrls.current = [];
-    setDraft({ ...EMPTY_COMPOSER_DRAFT });
+    setDraft({
+      ...EMPTY_COMPOSER_DRAFT,
+      kind: realMode ? "tip" : EMPTY_COMPOSER_DRAFT.kind,
+    });
     setTouched(false);
+    setSubmitError(null);
+    setSavedPostId(null);
     setPhase("editing");
   }
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setTouched(true);
     if (!validation.valid) {
@@ -141,30 +168,118 @@ export function Composer({ services, authorName }: ComposerProps) {
       return;
     }
 
-    // Não há persistência: o schema social ainda não existe. A interface
-    // informa isso de forma explícita em vez de simular "publicado".
     setPhase("publishing");
-    window.setTimeout(() => setPhase("published"), 450);
+    setSubmitError(null);
+
+    if (!realMode) {
+      window.setTimeout(() => setPhase("published"), 450);
+      return;
+    }
+
+    const createResult = await createPostAction(
+      draft.kind,
+      draft.caption,
+      draft.serviceId ?? null,
+      null,
+      draft.kind === "product" ? (draft.productName ?? null) : null,
+    );
+    if (!createResult.ok) {
+      setPhase("editing");
+      setSubmitError(createResult.message ?? "Não foi possível publicar.");
+      return;
+    }
+
+    const createdId =
+      typeof createResult.state?.id === "string" ? createResult.state.id : null;
+    const createdStatus =
+      typeof createResult.state?.status === "string" ? createResult.state.status : null;
+    setSavedPostId(createdId);
+
+    // Se o post possui arquivos selecionados (ou exige mídia), inspeciona e
+    // anexa pelo pipeline obrigatório antes de liberar como publicado.
+    const filesToUpload = draft.media.filter((item): item is ComposerMediaDraft & { file: File } =>
+      Boolean(item.file),
+    );
+
+    if (createdId && filesToUpload.length > 0) {
+      const formData = new FormData();
+      formData.set("postId", createdId);
+      for (const item of filesToUpload) {
+        formData.append("images", item.file);
+        formData.append("alt", item.alt.trim());
+      }
+      const mediaResult = await savePostMediaAction({ status: "idle", message: "" }, formData);
+      if (mediaResult.status !== "success") {
+        setPhase("draft_saved");
+        setSubmitError(mediaResult.message);
+        return;
+      }
+
+      if (createdStatus === "draft") {
+        const publishResult = await setPostStatusAction(createdId, "published");
+        if (!publishResult.ok) {
+          setPhase("draft_saved");
+          setSubmitError(
+            publishResult.message ?? "Imagens salvas no rascunho; revise para publicar.",
+          );
+          return;
+        }
+      }
+    } else if (createdStatus === "draft") {
+      setPhase("draft_saved");
+      return;
+    }
+
+    setPhase("published");
   }
 
-  if (phase === "published") {
+  if (phase === "published" || phase === "draft_saved") {
     return (
       <section className={styles.formCard} aria-live="polite">
         <div className={styles.successCard}>
-          <strong>Prévia da publicação concluída</strong>
-          <span>
-            A interface está pronta, mas <b>nada foi enviado ao servidor</b>: o schema social
-            (posts, mídia e moderação) ainda depende de aprovação. Quando ele existir, este
-            mesmo botão publica de verdade.
-          </span>
+          {!realMode ? (
+            <>
+              <strong>Prévia da publicação concluída</strong>
+              <span>
+                A interface está pronta, mas <b>nada foi enviado ao servidor</b>: entre na sua
+                conta profissional com a rede social ativa para publicar de verdade.
+              </span>
+            </>
+          ) : phase === "draft_saved" ? (
+            <>
+              <strong>Rascunho salvo</strong>
+              <span>
+                {submitError ??
+                  "Seu rascunho foi salvo. Ajuste as imagens para concluir a publicação."}
+              </span>
+            </>
+          ) : (
+            <>
+              <strong>Publicação criada</strong>
+              <span>
+                Publicada no seu perfil social com inspeção de mídia concluída quando
+                aplicável.
+              </span>
+            </>
+          )}
         </div>
         <div className={styles.publishBar}>
           <button type="button" className={styles.primaryButton} onClick={resetDraft}>
             Criar outra publicação
           </button>
+          {realMode && phase === "draft_saved" && savedPostId ? (
+            <Link className={styles.ghostButton} href={`/social/novo/midia/${savedPostId}`}>
+              Gerenciar imagens do rascunho
+            </Link>
+          ) : null}
           <Link className={styles.ghostButton} href="/social">
             Voltar para o feed
           </Link>
+          {realMode && phase === "published" && profileSlug ? (
+            <Link className={styles.ghostButton} href={`/social/p/${profileSlug}`}>
+              Ver no seu perfil
+            </Link>
+          ) : null}
         </div>
       </section>
     );
@@ -178,10 +293,13 @@ export function Composer({ services, authorName }: ComposerProps) {
           <div className={styles.kindGrid}>
             {SOCIAL_KIND_LIST.map((meta) => {
               const active = draft.kind === meta.kind;
+              const disabledServiceKind =
+                realMode && meta.kind === "service" && services.length === 0;
               return (
                 <button
                   key={meta.kind}
                   type="button"
+                  disabled={disabledServiceKind}
                   className={`${styles.kindOption} ${active ? styles.kindOptionActive : ""}`}
                   aria-pressed={active}
                   onClick={() => setDraft((current) => ({ ...current, kind: meta.kind }))}
@@ -214,7 +332,9 @@ export function Composer({ services, authorName }: ComposerProps) {
             }
             onBlur={() => setTouched(true)}
             aria-describedby={`${captionId}-count`}
-            data-composer-error={showErrors && Boolean(validation.errors.caption) ? "true" : undefined}
+            data-composer-error={
+              showErrors && Boolean(validation.errors.caption) ? "true" : undefined
+            }
             tabIndex={showErrors && validation.errors.caption ? -1 : undefined}
             aria-invalid={showErrors && Boolean(validation.errors.caption)}
           />
@@ -234,8 +354,9 @@ export function Composer({ services, authorName }: ComposerProps) {
         <div className={styles.field}>
           <span className={styles.label}>Imagens</span>
           <p className={styles.hint}>
-            Até {MAX_MEDIA_ITEMS} imagens, sem telefone, preço estampado, marca d&apos;água ou
-            dado de cliente. A proporção é detectada automaticamente.
+            Até {MAX_MEDIA_ITEMS} imagens JPEG, PNG ou WebP (máx. 5 MiB cada), sem telefone,
+            preço estampado, marca d&apos;água ou dado de cliente. No modo real, toda imagem
+            passa por inspeção automática antes de ir ao ar.
           </p>
 
           <input
@@ -243,7 +364,7 @@ export function Composer({ services, authorName }: ComposerProps) {
             className={styles.uploadInput}
             id="composer-media"
             type="file"
-            accept="image/*"
+            accept="image/jpeg,image/png,image/webp"
             multiple
             onChange={(event) => void handleFiles(event.target.files)}
           />
@@ -270,7 +391,11 @@ export function Composer({ services, authorName }: ComposerProps) {
                             ? "Horizontal 16:10"
                             : "Quadrada"}
                       </span>
-                      <button type="button" className={styles.linkButton} onClick={() => removeMedia(index)}>
+                      <button
+                        type="button"
+                        className={styles.linkButton}
+                        onClick={() => removeMedia(index)}
+                      >
                         Remover
                       </button>
                     </div>
@@ -294,16 +419,23 @@ export function Composer({ services, authorName }: ComposerProps) {
           ) : null}
 
           {showErrors && (validation.errors.media || validation.errors.mediaAlt) ? (
-            <p className={styles.errorText} role="alert" data-composer-error="true" tabIndex={-1}>
+            <p
+              className={styles.errorText}
+              role="alert"
+              data-composer-error="true"
+              tabIndex={-1}
+            >
               {validation.errors.media ?? validation.errors.mediaAlt}
             </p>
           ) : null}
         </div>
 
-        {services.length > 0 ? (
+        {services.length > 0 || draft.kind === "service" ? (
           <div className={styles.field}>
             <label className={styles.label} htmlFor="composer-service">
-              Serviço relacionado (opcional)
+              {draft.kind === "service"
+                ? "Serviço divulgado (obrigatório)"
+                : "Serviço relacionado (opcional)"}
             </label>
             <select
               id="composer-service"
@@ -312,16 +444,28 @@ export function Composer({ services, authorName }: ComposerProps) {
               onChange={(event) =>
                 setDraft((current) => ({ ...current, serviceId: event.target.value || null }))
               }
+              aria-invalid={showErrors && Boolean(validation.errors.service)}
+              data-composer-error={
+                showErrors && Boolean(validation.errors.service) ? "true" : undefined
+              }
             >
-              <option value="">Sem serviço vinculado</option>
+              <option value="">
+                {draft.kind === "service" ? "Selecione um serviço" : "Sem serviço vinculado"}
+              </option>
               {services.map((service) => (
                 <option key={service.id} value={service.id}>
                   {service.name}
                 </option>
               ))}
             </select>
+            {showErrors && validation.errors.service ? (
+              <p className={styles.errorText} role="alert">
+                {validation.errors.service}
+              </p>
+            ) : null}
             <p className={styles.hint}>
-              O vínculo dá contexto e leva o leitor ao agendamento. Não altera o serviço.
+              O vínculo dá contexto e leva o leitor direto ao agendamento com o serviço já
+              selecionado.
             </p>
           </div>
         ) : null}
@@ -339,6 +483,9 @@ export function Composer({ services, authorName }: ComposerProps) {
                 setDraft((current) => ({ ...current, productName: event.target.value }))
               }
               aria-invalid={showErrors && Boolean(validation.errors.product)}
+              data-composer-error={
+                showErrors && Boolean(validation.errors.product) ? "true" : undefined
+              }
             />
             {showErrors && validation.errors.product ? (
               <p className={styles.errorText} role="alert">
@@ -348,9 +495,25 @@ export function Composer({ services, authorName }: ComposerProps) {
           </div>
         ) : null}
 
+        {submitError ? (
+          <p className={styles.errorText} role="alert">
+            {submitError}
+          </p>
+        ) : null}
+
         <div className={styles.publishBar}>
-          <button type="submit" className={styles.primaryButton} disabled={phase === "publishing"}>
-            {phase === "publishing" ? "Preparando prévia…" : "Revisar e publicar"}
+          <button
+            type="submit"
+            className={styles.primaryButton}
+            disabled={phase === "publishing"}
+          >
+            {phase === "publishing"
+              ? realMode
+                ? "Publicando…"
+                : "Preparando prévia…"
+              : realMode
+                ? "Publicar"
+                : "Revisar e publicar"}
           </button>
           <Link
             className={styles.ghostButton}
@@ -363,9 +526,9 @@ export function Composer({ services, authorName }: ComposerProps) {
           </Link>
         </div>
         <p className={styles.hint}>
-          Publicação real depende do schema social aprovado. Nesta demonstração, a revisão não
-          grava nada. O rascunho não sobrevive a recarregar a página — ao sair com alterações,
-          pedimos confirmação para evitar perda acidental.
+          {realMode
+            ? "Ao publicar, o conteúdo fica visível no seu perfil social se este estiver publicado no painel."
+            : "Nesta demonstração, a revisão não grava nada. Ao sair com alterações, pedimos confirmação para evitar perda acidental."}
         </p>
       </form>
 
@@ -409,13 +572,24 @@ export function Composer({ services, authorName }: ComposerProps) {
             <p className={styles.caption}>
               {draft.caption.trim() || "Sua legenda aparece aqui, com a mesma tipografia do feed."}
             </p>
+            {draft.productName?.trim() ? (
+              <div className={styles.serviceStrip}>
+                <div className={styles.serviceCopy}>
+                  <span className={styles.serviceLabel}>Produto</span>
+                  <span className={styles.serviceName}>{draft.productName.trim()}</span>
+                </div>
+              </div>
+            ) : null}
             {selectedService ? (
               <div className={styles.serviceStrip}>
                 <div className={styles.serviceCopy}>
                   <span className={styles.serviceLabel}>Serviço relacionado</span>
                   <span className={styles.serviceName}>{selectedService.name}</span>
                   <span className={styles.serviceMeta}>
-                    {[formatDuration(selectedService.durationMinutes), formatPrice(selectedService.priceCents)]
+                    {[
+                      formatDuration(selectedService.durationMinutes),
+                      formatPrice(selectedService.priceCents),
+                    ]
                       .filter(Boolean)
                       .join(" · ")}
                   </span>

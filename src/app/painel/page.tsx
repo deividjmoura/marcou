@@ -108,7 +108,7 @@ export default async function PainelPage() {
     isSocialFeatureEnabled("social_discovery", { providerId: provider.id }),
     listNotificationPreferences("provider"),
   ]);
-  const { bookings, failed: bookingsFailed } = agenda;
+  const { bookings, failed: bookingsFailed, hasMore: bookingsHasMore } = agenda;
 
   const [categories, serviceAreas, categorySuggestions] = discoveryEnabled
     ? await Promise.all([
@@ -141,7 +141,13 @@ export default async function PainelPage() {
         categorySuggestions={categorySuggestions}
         unreadCount={unread}
         notificationPreferences={notificationPreferences}
-        bookingsContent={<BookingAgenda bookings={bookings} failed={bookingsFailed} />}
+        bookingsContent={
+          <BookingAgenda
+            bookings={bookings}
+            failed={bookingsFailed}
+            hasMore={Boolean(bookingsHasMore)}
+          />
+        }
       />
     </main>
   );

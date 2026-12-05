@@ -53,6 +53,18 @@ scanner remoto ou cache. A validação real do Storage permanece pendente para o
 responsável no roteiro de produção; nenhuma configuração remota é alterada
 nesta PR.
 
+## Capa do estabelecimento e variantes otimizadas (#84 / PR #199)
+
+- Coluna: `public.providers.cover_path` (`providers/{provider_id}/cover/{uuid}.{ext}`) e flag `public.services.requires_image` (`20261205020000_provider_cover_and_media_variants.sql`).
+- Cada upload de avatar, capa ou imagem de serviço gera variante WebP otimizada sem metadados EXIF/GPS via `sharp` em subpasta `optimized/{uuid}.{ext}` (`src/server/media-variants.ts`), consumida por `optimizedMediaUrl`.
+- Reconciliação pura (`src/lib/social/media-reconciliation.ts`) e de servidor (`src/server/media-reconciliation.ts`) detecta objetos órfãos e referências quebradas.
+
+## Pipeline de mídia social com OCR e leases (`#84` Frente B / PR `#201`)
+
+- Migration `20261205030000_social_media_pipeline.sql` revoga escrita direta de `authenticated` em `public.social_post_media` e remove políticas de escrita direta no bucket `social-media`.
+- Toda imagem de rascunho social passa por `uploadPostMedia` (`src/server/media.ts`): validação estrutural + normalização WebP sem EXIF + OCR local determinístico em `worker_threads` (`tesseract.js` + `@tesseract.js-data/por`, timeout e quarentena de worker em `src/lib/social/media-ocr.ts`) + política anti-contato/preço (`src/lib/social/media-policy.ts`).
+- Persistência atômica via ledger server-only `public.social_media_objects` (`reserve_social_media`, `attach_social_media`, `clear_social_media`, `claim_social_media_orphans`) e resolução pública segura via `GET /social/media/[id]/[position]` (`resolve_social_post_media`).
+
 ## Rollback
 
 O rollback de código é seguro enquanto `image_path` e `avatar_path` permanecem

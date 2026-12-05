@@ -75,9 +75,11 @@ export default async function ReservaPage({
   const booking = await getBooking(id);
   if (!booking) notFound();
 
-  const provider = await getProviderById(booking.provider_id);
-  const isCustomer = booking.customer_id === user.id;
-  const isOwner = provider?.owner_id === user.id;
+  const provider = booking.provider_id
+    ? await getProviderById(booking.provider_id)
+    : null;
+  const isCustomer = booking.customer_id !== null && booking.customer_id === user.id;
+  const isOwner = Boolean(provider?.owner_id && provider.owner_id === user.id);
 
   if (!isCustomer && !isOwner) notFound();
 
@@ -143,8 +145,10 @@ export default async function ReservaPage({
           </span>
           <h2>{serviceLabel}</h2>
           <p className="muted">
-            {provider?.display_name ?? "Estabelecimento"} ·{" "}
-            {formatBookingDate(booking.starts_at, booking.timezone)}
+            {provider?.display_name ??
+              booking.provider_name_snapshot ??
+              "Estabelecimento encerrado"}{" "}
+            · {formatBookingDate(booking.starts_at, booking.timezone)}
           </p>
         </div>
 
@@ -178,7 +182,11 @@ export default async function ReservaPage({
             endsAt={booking.ends_at}
             createdAt={booking.created_at}
             serviceName={serviceLabel}
-            providerName={provider?.display_name ?? "Estabelecimento"}
+            providerName={
+              provider?.display_name ??
+              booking.provider_name_snapshot ??
+              "Estabelecimento"
+            }
             durationMinutes={booking.duration_minutes_snapshot}
             priceCents={booking.price_cents_snapshot}
           />

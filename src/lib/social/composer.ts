@@ -26,6 +26,8 @@ export interface ComposerMediaDraft {
   url: string | null;
   alt: string;
   aspect: SocialMediaAspect;
+  /** Arquivo bruto selecionado no cliente para envio multipart no modo real. */
+  file?: File | null;
 }
 
 export interface ComposerDraft {
@@ -103,6 +105,10 @@ export function validateComposerDraft(draft: ComposerDraft): ComposerValidation 
   );
   if (altTooLong && !errors.mediaAlt) {
     errors.mediaAlt = `A descrição da imagem vai até ${MEDIA_ALT_MAX_LENGTH} caracteres.`;
+  }
+
+  if (draft.kind === "service" && !(draft.serviceId ?? "").trim()) {
+    errors.service = "Selecione o serviço que deseja divulgar.";
   }
 
   if (draft.kind === "product" && !(draft.productName ?? "").trim()) {
