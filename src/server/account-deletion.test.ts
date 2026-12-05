@@ -24,12 +24,10 @@ import {
 } from "./account-deletion";
 
 describe("account-deletion server module (ALTO-03)", () => {
-  const originalEnv = { ...process.env };
-
   beforeEach(() => {
     vi.clearAllMocks();
-    process.env.NEXT_PUBLIC_SUPABASE_URL = "https://example.supabase.co";
-    process.env.SUPABASE_SERVICE_ROLE_KEY = "service-role-key-test";
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://example.supabase.co");
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "service-role-test-key");
 
     mocks.remove.mockResolvedValue({ data: [], error: null });
     mocks.deleteUser.mockResolvedValue({ data: {}, error: null });
@@ -47,11 +45,11 @@ describe("account-deletion server module (ALTO-03)", () => {
   });
 
   afterEach(() => {
-    process.env = { ...originalEnv };
+    vi.unstubAllEnvs();
   });
 
   it("falha fechado quando SUPABASE_SERVICE_ROLE_KEY não está configurada", async () => {
-    delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "");
     await expect(closeOwnedProvider("owner-1")).rejects.toMatchObject({
       code: "not_configured",
     });
