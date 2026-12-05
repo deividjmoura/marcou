@@ -1,5 +1,7 @@
 # Handoff — o que falta e como executar (próximo agente com conectores)
 
+> **BLOQUEIO DE AMBIENTE:** `peornypgltuueubmsucm` (`sa-east-1`) é PRODUÇÃO, confirmado pelo responsável em 04/12/2026. Não executar nela migrations, SQL de escrita ou testes persistentes sem autorização explícita. Staging separado ainda não identificado. Leia `docs/AMBIENTES-SUPABASE.md` antes de qualquer operação remota.
+
 > **Para quem assume:** este documento é autossuficiente. Leia esta página,
 > depois `docs/FECHAMENTO-AGENTES.md` §11 (estado medido) e só então mexa em
 > qualquer coisa.
@@ -266,3 +268,21 @@ foi aplicada no ambiente real.
 | Índice geral | `docs/README.md` |
 | Contrato de reservas | `docs/CONTRATO-DOMINIO-AGENDAMENTOS.md` |
 | Notas da release `v0.1.0` | `docs/RELEASE-NOTES-2026-11-29.md` |
+
+
+## Atualização de handoff — 2026-12-04
+
+### P1 — Reconciliação do histórico (BLOQUEADO)
+
+Não aplicar migrations 26–29. O projeto de PRODUÇÃO consultado tem cinco entradas remotas, enquanto a main contém 29 arquivos. Uma entrada antiga de hardening (`20261116030651 / 20261116030700_harden_security_definer_grants`) não tem arquivo correspondente; o arquivo atual `20261123133000_harden_security_definer_grants.sql` é diferente. A migration `20261116035000_fix_booking_idempotency_authorization.sql` não consta do histórico e a função remota continua sem validação de propriedade/evento no replay. Aguardar recuperação da migration histórica e reconciliação integral.
+
+### P2 — Validação local e schema (PARCIAL / BLOQUEADO)
+
+Foram confirmadas oito tabelas de aplicação em `public`, RLS habilitado nessas tabelas, nenhum bucket de Storage, ausência das tabelas/RPCs legais, rate limit e social. Funções SECURITY DEFINER consultadas ainda usam `search_path=public`. O clone do repositório falhou por DNS; não executar como se `npm ci`, hashes ou `test:db` tivessem passado.
+
+**Parecer atual: NO-GO.** Nenhuma migration aplicada; nenhuma alteração em produção. Ver [AUDITORIA-PRODUCAO-RECONCILIACAO-2026-12-04.md](AUDITORIA-PRODUCAO-RECONCILIACAO-2026-12-04.md) para a matriz completa e plano de desbloqueio.
+
+
+## Correção de ambiente — 2026-12-04
+
+A ref `peornypgltuueubmsucm` é **PRODUÇÃO**, não staging. A auditoria realizada nessa ref foi read-only; nenhuma migration ou escrita foi aplicada. Não há ref de staging confirmada. O histórico de migrations e a autorização de replay de reservas continuam bloqueando qualquer rollout (NO-GO). Fonte canônica: `docs/AMBIENTES-SUPABASE.md`; relatório: `docs/AUDITORIA-PRODUCAO-RECONCILIACAO-2026-12-04.md`.

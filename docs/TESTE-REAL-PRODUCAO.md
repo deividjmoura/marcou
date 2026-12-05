@@ -18,6 +18,8 @@ a passo, o Marcou em ambiente publicado após a Rodada 7.
 
 ## Regras de segurança antes de começar
 
+> **Identificação confirmada em 04/12/2026:** `peornypgltuueubmsucm` (`sa-east-1`) é o projeto Supabase de **PRODUÇÃO**. Não há projeto STAGING separado identificado nesta documentação. A validação prévia em staging só poderá ocorrer depois que o responsável confirmar uma ref distinta. Consulte `docs/AMBIENTES-SUPABASE.md`.
+
 1. **Staging antes de produção:** sempre valide migrations, variáveis e schedulers
    em um projeto Supabase de staging separado antes de tocar a produção
    (`peornypgltuueubmsucm`).
@@ -659,3 +661,8 @@ ajustes pendentes) nas issues correspondentes:
 
 Somente após o fechamento da validação em produção e aprovação explícita do
 responsável deve ser criada tag ou GitHub Release (ver `AGENTS.md`).
+
+
+## Correção de classificação — auditoria de 04/12/2026
+
+A classificação anterior desta auditoria como STAGING estava incorreta. O projeto `peornypgltuueubmsucm` deve ser tratado como **PRODUÇÃO** (informação do responsável, com ressalva de provável confusão de ambiente). A auditoria foi read-only, com consultas ao histórico e metadados/schema; nenhuma migration ou escrita foi executada. O parecer é **NO-GO** para migrations 26–29. Evidências corrigidas em [AUDITORIA-PRODUCAO-RECONCILIACAO-2026-12-04.md](AUDITORIA-PRODUCAO-RECONCILIACAO-2026-12-04.md). Staging separado ainda não está identificado.

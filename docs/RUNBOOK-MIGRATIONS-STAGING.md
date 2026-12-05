@@ -1,4 +1,6 @@
-# Runbook — aplicar as migrations 26 e 27 em **staging**
+# Runbook — aplicar as migrations 26 e 27 em **staging confirmado**
+
+> **BLOQUEIO CRÍTICO (04/12/2026):** a ref `peornypgltuueubmsucm` é PRODUÇÃO, não staging. Um projeto staging separado ainda não foi identificado/confirmado. Este runbook NÃO pode ser executado contra essa ref. Antes de qualquer uso, o responsável deve informar e confirmar a ref exclusiva de staging. Consulte `docs/AMBIENTES-SUPABASE.md`.
 
 > **Quem executa:** responsável pelo projeto (dono do Supabase). Nenhum agente
 > executa este roteiro: ele envolve escrever no banco e usar credenciais.
@@ -22,7 +24,8 @@
 
 ## 0. Pré-requisitos
 
-- [ ] Projeto de **staging** identificado (ref do projeto, não o de produção).
+- [ ] Projeto de **staging** identificado e confirmado pelo responsável (ref diferente de `peornypgltuueubmsucm`).
+- [ ] Confirmado que a conexão/CLI aponta para essa ref de staging, nunca para produção.
 - [ ] Acesso ao SQL Editor ou Supabase CLI com a `service_role`/`postgres`.
 - [ ] Snapshot/backup do staging (Dashboard → Database → Backups) ou confirmação
       de que é um ambiente descartável.
@@ -255,3 +258,12 @@ negócio depende dessas estruturas — não há migração de dados a desfazer.
   rotação; ao trocar o segredo do HMAC, os contadores existentes deixam de casar
   e a proteção reinicia do zero (comportamento esperado).
 - Ativar proteção de branch, criar tag ou publicar release.
+ 
+
+## Adendo de auditoria — 2026-12-04 (BLOQUEADO)
+
+A auditoria read-only do projeto de PRODUÇÃO (`peornypgltuueubmsucm`, `sa-east-1`) encontrou cinco entradas remotas para 29 migrations na main. A quarta entrada remota (`20261116030651 / 20261116030700_harden_security_definer_grants`) não possui arquivo correspondente no commit de referência; o arquivo atual `20261123133000_harden_security_definer_grants.sql` tem SQL diferente e não pode ser considerado aplicado. Também foi constatado que a migration `20261116035000_fix_booking_idempotency_authorization.sql` não consta do histórico e a função remota `create_booking` não valida propriedade/evento no replay da chave de idempotência.
+
+**Não executar `supabase db push` ainda.** A divergência do histórico não está explicada e há drift funcional de autorização. A migration 26 não existe no histórico e `public.rate_limit_buckets` está ausente; as RPCs `consume_rate_limit` e `prune_rate_limit_buckets` também estão ausentes. O detalhamento e as evidências estão em [AUDITORIA-PRODUCAO-RECONCILIACAO-2026-12-04.md](AUDITORIA-PRODUCAO-RECONCILIACAO-2026-12-04.md).
+
+Status: **Bloqueado** — aguardar reconciliação documentada, diff integral do schema e validação local. Nenhuma migration foi aplicada nesta auditoria.

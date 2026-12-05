@@ -19,7 +19,8 @@
 
 | Documento | Objetivo |
 | --- | --- |
-| [`../AGENTS.md`](../AGENTS.md) | Regras para agentes: escopo, releases com autorização, changelog. |
+| [`../AGENTS.md`](../AGENTS.md) | Regras para agentes: escopo, releases com autorização, changelog e bloqueios de produção. |
+| [`AMBIENTES-SUPABASE.md`](AMBIENTES-SUPABASE.md) | **Fonte canônica obrigatória:** refs de produção/staging e regras de acesso. |
 | [`PADRAO-DE-ESCOPO.md`](PADRAO-DE-ESCOPO.md) | Definition of Ready/Done, guardrails de segurança e priorização. |
 | [`ESCOPO-E-ARQUITETURA.md`](ESCOPO-E-ARQUITETURA.md) | Escopo do produto e arquitetura de referência. |
 | [`PLATFORM.md`](PLATFORM.md) | CI, ambientes, variáveis, deploy e limites do que está provisionado. |

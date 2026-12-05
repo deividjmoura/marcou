@@ -2,6 +2,11 @@
 
 Estas instruções se aplicam a agentes de IA e colaboradores que trabalhem neste repositório.
 
+
+> **ALERTA CRÍTICO — AMBIENTES SUPABASE (04/12/2026):**
+> A ref `peornypgltuueubmsucm` (`sa-east-1`) é **PROVAVELMENTE PRODUÇÃO**, conforme informação do responsável; por segurança, trate como produção até confirmação explícita em contrário. Nunca a trate como staging. Nenhum agente pode executar migrations, SQL de escrita, testes persistentes, seeds, alterações de dados/schema/policies/grants/buckets ou configurações nesse projeto sem autorização explícita e específica. Um projeto STAGING separado **não está identificado/confirmado**; não invente nem deduza sua ref. Antes de qualquer teste remoto com escrita, peça ao responsável a identificação do staging. Consulte `docs/AMBIENTES-SUPABASE.md`, fonte canônica obrigatória.
+
+
 ## Padrão de escopo e de entrega
 
 Antes de iniciar qualquer issue, leia `docs/PADRAO-DE-ESCOPO.md` (Definition of Ready/Done, guardrails de segurança e priorização). Se a issue tiver um comentário "Escopo refinado", ele prevalece sobre o corpo original. Para issues sem esse comentário, publique um antes de implementar.

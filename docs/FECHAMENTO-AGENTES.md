@@ -350,3 +350,22 @@ dos commits, não omitidas.
 5. Decidir D12 (proteção da `main`) e publicar (ou não) uma GitHub Release —
    pergunta obrigatória do `AGENTS.md`.
 
+
+
+## Adendo de estado — reconciliação Supabase STAGING (2026-12-04)
+
+- **STAGING / migrations 1–4:** aplicadas em nível estrutural; migration 4 tem timestamp/nome remoto diferente do arquivo, mas SQL correspondente.
+- **Histórico de hardening:** bloqueado. Existe entrada remota `20261116030651 / 20261116030700_harden_security_definer_grants` sem arquivo atual; o arquivo atual `20261123133000...` contém SQL diferente.
+- **Migration 5 (autorização de replay):** não aplicada; a função remota ainda permite replay sem validar evento/proprietário.
+- **Migrations 26–29:** não aplicadas; tabelas/RPCs sociais e rate limit ausentes, Storage sem buckets.
+- **Validação local:** bloqueada por falha DNS ao clonar GitHub; `npm ci`, hashes e `test:db` não executados.
+- **Decisão:** NO-GO; nenhuma migration aplicada e nenhuma alteração em produção.
+
+Relatório completo: [AUDITORIA-STAGING-RECONCILIACAO-2026-12-04.md](AUDITORIA-STAGING-RECONCILIACAO-2026-12-04.md).
+
+
+## Correção crítica de ambiente — 2026-12-04
+
+O responsável informou que a ref Supabase `peornypgltuueubmsucm` (`sa-east-1`) é provavelmente o projeto de **PRODUÇÃO**; por segurança, deve ser tratada como produção até confirmação explícita em contrário. Registros anteriores que a chamavam de STAGING estavam incorretos. Todos os agentes devem tratar essa ref como produção e não executar migrations, SQL de escrita, testes persistentes ou alterações nela sem autorização explícita e específica. Um projeto staging separado não está identificado/confirmado. Fonte canônica: `docs/AMBIENTES-SUPABASE.md`.
+
+A auditoria read-only de 04/12 foi realizada em PRODUÇÃO (consultas de histórico e metadados/schema); não houve escrita nem aplicação de migrations. O parecer continua NO-GO para migrations 26–29. Consulte `docs/AUDITORIA-PRODUCAO-RECONCILIACAO-2026-12-04.md`.
