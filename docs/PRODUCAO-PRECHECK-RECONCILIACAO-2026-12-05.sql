@@ -305,3 +305,28 @@ select
   to_regclass('public.rate_limit_buckets') is not null as rate_limit_buckets_table,
   to_regclass('public.social_posts') is not null as social_posts_table,
   to_regclass('public.social_media_objects') is not null as social_media_objects_table;
+
+-- 15. Definições completas das RPCs de reserva mais sensíveis.
+-- Revisar especialmente a autorização do replay por external_event_id em create_booking.
+select
+  p.oid::regprocedure as function_signature,
+  p.prosecdef as security_definer,
+  p.proconfig as function_settings,
+  p.proacl as raw_acl,
+  pg_get_functiondef(p.oid) as full_definition
+from pg_proc p
+where p.pronamespace = 'public'::regnamespace
+  and p.proname in ('create_booking', 'transition_booking')
+order by p.oid::regprocedure::text;
+
+-- 16. Definição da constraint da descrição do prestador (migration 04).
+select
+  con.conname,
+  pg_get_constraintdef(con.oid, true) as definition,
+  con.convalidated as validated
+from pg_constraint con
+join pg_class t on t.oid = con.conrelid
+join pg_namespace n on n.oid = t.relnamespace
+where n.nspname = 'public'
+  and t.relname = 'providers'
+  and con.conname ilike '%description%';
