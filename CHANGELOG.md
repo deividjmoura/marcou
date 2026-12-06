@@ -9,6 +9,11 @@ Toda Pull Request com mudanças relevantes deve atualizar a seção `## [Unrelea
 
 ## [Unreleased]
 
+### Adicionado
+
+- `GET /api/cron` passa a executar reconciliação limitada de mídias sociais órfãs (`claim_social_media_orphans` + remoção via Storage API), além dos lembretes e da poda de buckets expirados de rate limit. Falhas de manutenção são isoladas e reportadas sem expor diagnósticos internos; a limpeza depende das migrations correspondentes já aplicadas.
+- Adicionados pré-check SQL somente-leitura e plano condicionado de reconciliação do histórico/migrations diretamente em produção, respeitando a decisão de não manter staging separado. Nenhum comando Supabase remoto ou alteração no banco de produção foi executado nesta entrega.
+
 ### Segurança
 
 - Rate limiting transacional (`public.consume_rate_limit`) aplicado a todas as Server Actions sociais (`src/lib/rate-limit.ts`, `src/app/social/actions.ts` e `src/app/social/novo/actions.ts` — achado `MED-01`): buckets dedicados por sujeito (`IP + userId` com HMAC-SHA256) para interações rápidas (`social.toggle`), comentários (`social.comment`), denúncias (`social.report`), publicações/status (`social.post`) e upload/remoção de mídia com OCR (`social.media`).

@@ -1,6 +1,7 @@
 import "server-only";
 import { createClient } from "@supabase/supabase-js";
 import { isCronAuthorized } from "@/server/cron-auth";
+import { reconcileOrphanSocialMedia } from "@/lib/social/media-reconciliation";
 import { errorSummary, logEvent } from "@/server/log";
 
 export const dynamic = "force-dynamic";
@@ -44,22 +45,42 @@ export async function GET(request: Request) {
     });
 
     if (reminders.error) {
-      // G11: evento estruturado; só o código, nunca a mensagem do banco.
       logEvent("error", "cron_reminders_failed", { code: reminders.error.code });
       return response({ error: "cron_job_failed" }, 500);
     }
 
-    // G2/D9: o mesmo job interno remove janelas antigas do rate limiting.
-    // Falha aqui não derruba o job principal (lembretes já foram criados).
-    const pruned = await supabase.rpc("prune_rate_limit_buckets", {
-      p_retention_seconds: 86400,
-    });
-    const pruneJob = pruned.error
-      ? (() => {
-          logEvent("warn", "rate_limit_prune_failed", { code: pruned.error?.code });
-          return { status: "failed" as const, deleted: null };
-        })()
-      : { status: "succeeded" as const, deleted: Number(pruned.data ?? 0) };
+    // Independent maintenance jobs must not turn a successful reminder run
+    // into a failed cron response. Both are idempotent and bounded.
+    let pruneJob:
+      | { status: "succeeded"; deleted: number }
+      | { status: "failed"; deleted: null };
+
+    try {
+      const pruned = await supabase.rpc("prune_rate_limit_buckets", {
+        p_retention_seconds: 86400,
+      });
+      if (pruned.error) {
+        logEvent("warn", "rate_limit_prune_failed", { code: pruned.error.code });
+        pruneJob = { status: "failed", deleted: null };
+      } else {
+        pruneJob = { status: "succeeded", deleted: Number(pruned.data ?? 0) };
+      }
+    } catch {
+      logEvent("warn", "rate_limit_prune_failed");
+      pruneJob = { status: "failed", deleted: null };
+    }
+
+    let mediaJob:
+      | { status: "succeeded"; removed: number; failed: number }
+      | { status: "failed"; removed: null; failed: null };
+
+    try {
+      const result = await reconcileOrphanSocialMedia();
+      mediaJob = { status: "succeeded", ...result };
+    } catch {
+      logEvent("warn", "cron_social_media_reconciliation_failed");
+      mediaJob = { status: "failed", removed: null, failed: null };
+    }
 
     return response({
       ok: true,
@@ -67,10 +88,10 @@ export async function GET(request: Request) {
       jobs: {
         reminders: { status: "succeeded", created: reminders.data ?? 0 },
         rateLimitBuckets: pruneJob,
+        socialMedia: mediaJob,
       },
     });
   } catch (error) {
-    // G11: resumo do erro sem mensagem, sem query e sem segredo.
     logEvent("error", "cron_job_failed", errorSummary(error));
     return response({ error: "cron_job_failed" }, 500);
   }
