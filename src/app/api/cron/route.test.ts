@@ -97,7 +97,7 @@ describe("GET /api/cron maintenance scheduler", () => {
     expectPrivateNoStore(response);
   });
 
-  it("keeps the cron healthy when rate-limit pruning fails", async () => {
+  it("keeps the cron healthy when rate-limit pruning returns an error", async () => {
     mocks.rpc.mockImplementation((name: string) =>
       name === "create_booking_reminders"
         ? { data: 1, error: null }
@@ -112,6 +112,20 @@ describe("GET /api/cron maintenance scheduler", () => {
     expect(payload.jobs.socialMedia).toEqual({ status: "succeeded", removed: 3, failed: 1 });
     expectPrivateNoStore(response);
     log.mockRestore();
+  });
+
+  it("keeps media reconciliation running when rate-limit pruning throws", async () => {
+    mocks.rpc.mockResolvedValueOnce({ data: 1, error: null }).mockRejectedValueOnce(
+      new Error("private rate limit diagnostic"),
+    );
+    const response = await GET(request(`Bearer ${secret}`));
+    expect(response.status).toBe(200);
+    const payload = await response.json();
+    expect(payload.jobs.rateLimitBuckets).toEqual({ status: "failed", deleted: null });
+    expect(payload.jobs.socialMedia).toEqual({ status: "succeeded", removed: 3, failed: 1 });
+    expect(mocks.reconcile).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(payload)).not.toContain("private rate limit diagnostic");
+    expectPrivateNoStore(response);
   });
 
   it("keeps reminders and rate-limit pruning successful when media reconciliation fails", async () => {
