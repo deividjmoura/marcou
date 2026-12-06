@@ -51,15 +51,24 @@ export async function GET(request: Request) {
 
     // Independent maintenance jobs must not turn a successful reminder run
     // into a failed cron response. Both are idempotent and bounded.
-    const pruned = await supabase.rpc("prune_rate_limit_buckets", {
-      p_retention_seconds: 86400,
-    });
-    const pruneJob = pruned.error
-      ? (() => {
-          logEvent("warn", "rate_limit_prune_failed", { code: pruned.error?.code });
-          return { status: "failed" as const, deleted: null };
-        })()
-      : { status: "succeeded" as const, deleted: Number(pruned.data ?? 0) };
+    let pruneJob:
+      | { status: "succeeded"; deleted: number }
+      | { status: "failed"; deleted: null };
+
+    try {
+      const pruned = await supabase.rpc("prune_rate_limit_buckets", {
+        p_retention_seconds: 86400,
+      });
+      if (pruned.error) {
+        logEvent("warn", "rate_limit_prune_failed", { code: pruned.error.code });
+        pruneJob = { status: "failed", deleted: null };
+      } else {
+        pruneJob = { status: "succeeded", deleted: Number(pruned.data ?? 0) };
+      }
+    } catch {
+      logEvent("warn", "rate_limit_prune_failed");
+      pruneJob = { status: "failed", deleted: null };
+    }
 
     let mediaJob:
       | { status: "succeeded"; removed: number; failed: number }
@@ -69,8 +78,7 @@ export async function GET(request: Request) {
       const result = await reconcileOrphanSocialMedia();
       mediaJob = { status: "succeeded", ...result };
     } catch {
-      // The reconciliation helper emits a sanitized event; do not expose DB or
-      // Storage diagnostics and do not suppress the other maintenance jobs.
+      logEvent("warn", "cron_social_media_reconciliation_failed");
       mediaJob = { status: "failed", removed: null, failed: null };
     }
 
