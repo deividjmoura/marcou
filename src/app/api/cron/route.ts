@@ -1,6 +1,7 @@
 import "server-only";
 import { createClient } from "@supabase/supabase-js";
 import { isCronAuthorized } from "@/server/cron-auth";
+import { reconcileOrphanSocialMedia } from "@/lib/social/media-reconciliation";
 import { errorSummary, logEvent } from "@/server/log";
 
 export const dynamic = "force-dynamic";
@@ -44,13 +45,12 @@ export async function GET(request: Request) {
     });
 
     if (reminders.error) {
-      // G11: evento estruturado; só o código, nunca a mensagem do banco.
       logEvent("error", "cron_reminders_failed", { code: reminders.error.code });
       return response({ error: "cron_job_failed" }, 500);
     }
 
-    // G2/D9: o mesmo job interno remove janelas antigas do rate limiting.
-    // Falha aqui não derruba o job principal (lembretes já foram criados).
+    // Independent maintenance jobs must not turn a successful reminder run
+    // into a failed cron response. Both are idempotent and bounded.
     const pruned = await supabase.rpc("prune_rate_limit_buckets", {
       p_retention_seconds: 86400,
     });
@@ -61,16 +61,29 @@ export async function GET(request: Request) {
         })()
       : { status: "succeeded" as const, deleted: Number(pruned.data ?? 0) };
 
+    let mediaJob:
+      | { status: "succeeded"; removed: number; failed: number }
+      | { status: "failed"; removed: null; failed: null };
+
+    try {
+      const result = await reconcileOrphanSocialMedia();
+      mediaJob = { status: "succeeded", ...result };
+    } catch {
+      // The reconciliation helper emits a sanitized event; do not expose DB or
+      // Storage diagnostics and do not suppress the other maintenance jobs.
+      mediaJob = { status: "failed", removed: null, failed: null };
+    }
+
     return response({
       ok: true,
       ranAt: new Date().toISOString(),
       jobs: {
         reminders: { status: "succeeded", created: reminders.data ?? 0 },
         rateLimitBuckets: pruneJob,
+        socialMedia: mediaJob,
       },
     });
   } catch (error) {
-    // G11: resumo do erro sem mensagem, sem query e sem segredo.
     logEvent("error", "cron_job_failed", errorSummary(error));
     return response({ error: "cron_job_failed" }, 500);
   }
