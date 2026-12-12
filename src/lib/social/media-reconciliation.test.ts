@@ -5,7 +5,7 @@ const mocks = vi.hoisted(() => ({ admin: vi.fn(), log: vi.fn() }));
 vi.mock("./media-admin", () => ({ socialMediaAdmin: mocks.admin }));
 vi.mock("@/server/log", () => ({ logEvent: mocks.log }));
 
-import { reconcilePostMedia } from "./media-reconciliation";
+import { reconcileOrphanSocialMedia } from "./media-reconciliation";
 
 describe("internal reconciliation", () => {
   it("deletes via Storage API only after DB claim and logs aggregate counts only", async () => {
@@ -22,7 +22,7 @@ describe("internal reconciliation", () => {
       .mockRejectedValueOnce(new Error("private diagnostic"));
     mocks.admin.mockReturnValue({ rpc, storage: { from: vi.fn().mockReturnValue({ remove }) } });
 
-    expect(await reconcilePostMedia()).toEqual({ removed: 1, failed: 1 });
+    expect(await reconcileOrphanSocialMedia()).toEqual({ removed: 1, failed: 1 });
     expect(rpc.mock.invocationCallOrder[0]).toBeLessThan(remove.mock.invocationCallOrder[0]);
     expect(mocks.log).toHaveBeenCalledWith("info", "social_media_reconciled", {
       removed: 1,
@@ -37,7 +37,7 @@ describe("internal reconciliation", () => {
       rpc: vi.fn().mockResolvedValue({ data: null, error: true }),
       storage: { from: vi.fn().mockReturnValue({ remove }) },
     });
-    await expect(reconcilePostMedia()).rejects.toThrow("reconciliation_failed");
+    await expect(reconcileOrphanSocialMedia()).rejects.toThrow("reconciliation_failed");
     expect(remove).not.toHaveBeenCalled();
   });
 });
